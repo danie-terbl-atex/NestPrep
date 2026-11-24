@@ -53,6 +53,7 @@ export const frameReleaseDocument = z.object({
   attempts: count,
   successes: count,
   rollbacks: count,
+  quietRollbacks: count,
 });
 export type FrameReleaseDocument = z.infer<typeof frameReleaseDocument>;
 export type FrameRelease = FrameReleaseDocument & CountableRelease;

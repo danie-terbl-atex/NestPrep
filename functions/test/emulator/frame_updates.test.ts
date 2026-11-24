@@ -775,6 +775,49 @@ describe('reportFrameUpdate', () => {
     expect(await deviceOf(first)).toMatchObject({ rollbacks: 2 });
   });
 
+  it('keeps a release to all going when one frame went quiet, and halts once one in four did', async () => {
+    const quiet = { detail: 'deadline, inPlace' };
+    const first = await installing('all', { attempts: 8, successes: 8 });
+    await report(first, [event('installed'), event('rolledBack', quiet)]);
+    expect(await releaseOf('home-4')).toMatchObject({
+      attempts: 9,
+      rollbacks: 1,
+      quietRollbacks: 1,
+      paused: false,
+      pausedReason: null,
+    });
+    expect(await deviceOf(first)).toMatchObject({ rollbacks: 1 });
+
+    for (const detail of ['noHeartbeat, inPlace', 'deadline, reinstall']) {
+      const next = newSecret();
+      await check(next);
+      await deviceDoc(next).update({ ring: 'internal' });
+      await report(next, [event('rolledBack', { detail })]);
+    }
+    expect(await releaseOf('home-4')).toMatchObject({
+      attempts: 9,
+      rollbacks: 3,
+      quietRollbacks: 3,
+      paused: true,
+      pausedReason: 'Halted: rolled back on 3 of 9 frames',
+    });
+  });
+
+  it('halts a release to all on a crash even after a frame went quiet', async () => {
+    const first = await installing('all', { attempts: 14, rollbacks: 1, quietRollbacks: 1 });
+    await report(first, [
+      event('installed'),
+      event('rolledBack', { detail: 'crashLoop, inPlace' }),
+    ]);
+    expect(await releaseOf('home-4')).toMatchObject({
+      attempts: 15,
+      rollbacks: 2,
+      quietRollbacks: 1,
+      paused: true,
+      pausedReason: 'Halted: rolled back on 2 of 15 frames',
+    });
+  });
+
   it('counts on the device even when the release is gone', async () => {
     const secret = newSecret();
     await check(secret);

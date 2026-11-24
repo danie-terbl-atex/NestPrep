@@ -51,6 +51,9 @@ const WINDOW_ENDS = 5 * 60;
 export const FRAME_UPDATE_FALLBACK_ZONE = 'Africa/Johannesburg';
 
 const HALT_ALL_ONE_IN = 20;
+const HALT_ALL_QUIET_AT_LEAST = 3;
+const HALT_ALL_QUIET_ONE_IN = 4;
+const QUIET_CAUSES: ReadonlySet<string> = new Set(['deadline', 'noHeartbeat']);
 
 export const FRAME_NEW_DEVICE_PER_ADDRESS: RateLimitRule = {
   name: 'checkFrameUpdate:newDevice',
@@ -176,13 +179,31 @@ export function checkAfterSeconds(now: Date, installNowUntil: Date | null): numb
     : CHECK_AFTER_SECONDS;
 }
 
+/**
+ * A frame that never stayed up for its probation without a crash or a reboot: asleep, locked
+ * or hung, which one frame can't tell apart (NestPrep-Home ADR-0031). Any other or missing
+ * detail is a crash.
+ */
+export function isQuietRollback(detail: string | null | undefined): boolean {
+  const cause = detail?.split(',')[0]?.trim();
+  return cause !== undefined && QUIET_CAUSES.has(cause);
+}
+
 export function haltsAfterRollback(
   stage: FrameReleaseStage,
   attempts: number,
   rollbacks: number,
+  quietRollbacks: number,
 ): boolean {
   if (stage === 'internal' || stage === 'some') return true;
-  return stage === 'all' && rollbacks * HALT_ALL_ONE_IN >= Math.max(attempts, 1);
+  if (stage !== 'all') return false;
+  const tried = Math.max(attempts, 1);
+  const quiet = Math.min(quietRollbacks, rollbacks);
+  const crashes = rollbacks - quiet;
+  return (
+    crashes * HALT_ALL_ONE_IN >= tried ||
+    (quiet >= HALT_ALL_QUIET_AT_LEAST && quiet * HALT_ALL_QUIET_ONE_IN >= tried)
+  );
 }
 
 export function haltReason(attempts: number, rollbacks: number): string {
@@ -201,6 +222,7 @@ export interface ReportedEvent {
   readonly kind: (typeof FRAME_UPDATE_EVENT_KINDS)[number];
   readonly app: FrameUpdateApp;
   readonly versionCode: number;
+  readonly detail?: string | null;
   readonly at: number;
 }
 
@@ -225,6 +247,7 @@ export interface ReleaseTally {
   readonly installed: number;
   readonly healthy: number;
   readonly rolledBack: number;
+  readonly quiet: number;
 }
 
 export function releaseTallies(events: readonly ReportedEvent[]): ReleaseTally[] {
@@ -238,8 +261,10 @@ export function releaseTallies(events: readonly ReportedEvent[]): ReleaseTally[]
       installed: 0,
       healthy: 0,
       rolledBack: 0,
+      quiet: 0,
     };
-    tallies[key] = { ...tally, [event.kind]: tally[event.kind] + 1 };
+    const quiet = event.kind === 'rolledBack' && isQuietRollback(event.detail) ? 1 : 0;
+    tallies[key] = { ...tally, [event.kind]: tally[event.kind] + 1, quiet: tally.quiet + quiet };
   }
   return Object.values(tallies);
 }
@@ -250,26 +275,30 @@ export interface ReleaseCounts {
   readonly attempts: number;
   readonly successes: number;
   readonly rollbacks: number;
+  readonly quietRollbacks: number;
 }
 
 export interface CountedRelease {
   readonly attempts: number;
   readonly successes: number;
   readonly rollbacks: number;
+  readonly quietRollbacks: number;
   readonly haltedReason: string | null;
 }
 
 export function countReport(release: ReleaseCounts, tally: ReleaseTally): CountedRelease {
   const attempts = release.attempts + tally.installed;
   const rollbacks = release.rollbacks + tally.rolledBack;
+  const quietRollbacks = release.quietRollbacks + tally.quiet;
   const halts =
     tally.rolledBack > 0 &&
     !release.paused &&
-    haltsAfterRollback(release.stage, attempts, rollbacks);
+    haltsAfterRollback(release.stage, attempts, rollbacks, quietRollbacks);
   return {
     attempts,
     successes: release.successes + tally.healthy,
     rollbacks,
+    quietRollbacks,
     haltedReason: halts ? haltReason(attempts, rollbacks) : null,
   };
 }

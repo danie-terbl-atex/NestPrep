@@ -90,6 +90,7 @@ export const reportFrameUpdate = onCall(
           attempts: counts.attempts,
           successes: counts.successes,
           rollbacks: counts.rollbacks,
+          quietRollbacks: counts.quietRollbacks,
           ...(counts.haltedReason === null
             ? {}
             : {

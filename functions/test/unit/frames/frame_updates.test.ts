@@ -23,6 +23,7 @@ import {
   freshEvents,
   haltReason,
   haltsAfterRollback,
+  isQuietRollback,
   installWindow,
   offerFor,
   releaseTallies,
@@ -250,26 +251,73 @@ describe('how soon a device checks again', () => {
 });
 
 describe('a rollback halts a rollout', () => {
-  it('always while it is internal or some', () => {
-    expect(haltsAfterRollback('internal', 50, 1)).toBe(true);
-    expect(haltsAfterRollback('some', 50, 1)).toBe(true);
+  it('always while it is internal or some, quiet or not', () => {
+    expect(haltsAfterRollback('internal', 50, 1, 0)).toBe(true);
+    expect(haltsAfterRollback('some', 50, 1, 0)).toBe(true);
+    expect(haltsAfterRollback('internal', 50, 1, 1)).toBe(true);
+    expect(haltsAfterRollback('some', 50, 1, 1)).toBe(true);
   });
 
-  it('at one in twenty once it is all', () => {
-    expect(haltsAfterRollback('all', 100, 4)).toBe(false);
-    expect(haltsAfterRollback('all', 100, 5)).toBe(true);
-    expect(haltsAfterRollback('all', 20, 1)).toBe(true);
-    expect(haltsAfterRollback('all', 21, 1)).toBe(false);
-    expect(haltsAfterRollback('all', 0, 1)).toBe(true);
+  it('at one crash in twenty once it is all', () => {
+    expect(haltsAfterRollback('all', 100, 4, 0)).toBe(false);
+    expect(haltsAfterRollback('all', 100, 5, 0)).toBe(true);
+    expect(haltsAfterRollback('all', 20, 1, 0)).toBe(true);
+    expect(haltsAfterRollback('all', 21, 1, 0)).toBe(false);
+    expect(haltsAfterRollback('all', 0, 1, 0)).toBe(true);
+  });
+
+  it('not for one frame that went quiet once it is all', () => {
+    expect(haltsAfterRollback('all', 15, 1, 1)).toBe(false);
+    expect(haltsAfterRollback('all', 1, 1, 1)).toBe(false);
+    expect(haltsAfterRollback('all', 8, 2, 2)).toBe(false);
+  });
+
+  it('for at least three quiet frames and one in four once it is all', () => {
+    expect(haltsAfterRollback('all', 3, 3, 3)).toBe(true);
+    expect(haltsAfterRollback('all', 12, 3, 3)).toBe(true);
+    expect(haltsAfterRollback('all', 13, 3, 3)).toBe(false);
+    expect(haltsAfterRollback('all', 100, 25, 25)).toBe(true);
+    expect(haltsAfterRollback('all', 101, 25, 25)).toBe(false);
+  });
+
+  it('counts the crashes apart from the quiet frames', () => {
+    expect(haltsAfterRollback('all', 15, 2, 1)).toBe(true);
+    expect(haltsAfterRollback('all', 40, 3, 1)).toBe(true);
+    expect(haltsAfterRollback('all', 41, 3, 1)).toBe(false);
+  });
+
+  it('never trusts more quiet frames than rollbacks', () => {
+    expect(haltsAfterRollback('all', 15, 1, 5)).toBe(false);
+    expect(haltsAfterRollback('all', 3, 3, 9)).toBe(true);
   });
 
   it('never in draft', () => {
-    expect(haltsAfterRollback('draft', 1, 1)).toBe(false);
+    expect(haltsAfterRollback('draft', 1, 1, 0)).toBe(false);
   });
 
   it('and says how many of how many', () => {
     expect(haltReason(3, 1)).toBe('Halted: rolled back on 1 of 3 frames');
     expect(haltReason(0, 1)).toBe('Halted: rolled back on 1 of 1 frames');
+  });
+});
+
+describe('a quiet rollback', () => {
+  it('is a frame that missed its probation deadline or never beat', () => {
+    expect(isQuietRollback('deadline, inPlace')).toBe(true);
+    expect(isQuietRollback('noHeartbeat, inPlace')).toBe(true);
+    expect(isQuietRollback('deadline, reinstall')).toBe(true);
+    expect(isQuietRollback('deadline')).toBe(true);
+  });
+
+  it('is never a crash, a reboot loop, or anything it cannot read', () => {
+    expect(isQuietRollback('crashLoop, inPlace')).toBe(false);
+    expect(isQuietRollback('rebootLoop, inPlace')).toBe(false);
+    expect(isQuietRollback('noGoodApk')).toBe(false);
+    expect(isQuietRollback('restored deadline')).toBe(false);
+    expect(isQuietRollback('deadlines, inPlace')).toBe(false);
+    expect(isQuietRollback('')).toBe(false);
+    expect(isQuietRollback(null)).toBe(false);
+    expect(isQuietRollback(undefined)).toBe(false);
   });
 });
 
@@ -305,9 +353,21 @@ describe('what a report adds', () => {
         event('f-000001', { kind: 'installed', app: 'agent', versionCode: 2 }),
       ]),
     ).toEqual([
-      { app: 'home', versionCode: 4, installed: 1, healthy: 1, rolledBack: 1 },
-      { app: 'agent', versionCode: 2, installed: 1, healthy: 0, rolledBack: 0 },
+      { app: 'home', versionCode: 4, installed: 1, healthy: 1, rolledBack: 1, quiet: 0 },
+      { app: 'agent', versionCode: 2, installed: 1, healthy: 0, rolledBack: 0, quiet: 0 },
     ]);
+  });
+
+  it('counts which rollbacks were frames going quiet', () => {
+    expect(
+      releaseTallies([
+        event('a-000001', { kind: 'rolledBack', detail: 'deadline, inPlace' }),
+        event('b-000001', { kind: 'rolledBack', detail: 'crashLoop, inPlace' }),
+        event('c-000001', { kind: 'rolledBack', detail: 'noHeartbeat, inPlace' }),
+        event('d-000001', { kind: 'rolledBack', detail: null }),
+        event('e-000001', { kind: 'installFailed', detail: 'deadline, inPlace' }),
+      ]),
+    ).toEqual([{ app: 'home', versionCode: 4, installed: 0, healthy: 0, rolledBack: 4, quiet: 2 }]);
   });
 
   it('halts the release only when it carries a rollback', () => {
@@ -317,18 +377,28 @@ describe('what a report adds', () => {
       attempts: 2,
       successes: 1,
       rollbacks: 0,
+      quietRollbacks: 0,
     } as const;
-    const tally = { app: 'home', versionCode: 4, installed: 1, healthy: 1, rolledBack: 0 } as const;
+    const tally = {
+      app: 'home',
+      versionCode: 4,
+      installed: 1,
+      healthy: 1,
+      rolledBack: 0,
+      quiet: 0,
+    } as const;
     expect(countReport(counts, tally)).toEqual({
       attempts: 3,
       successes: 2,
       rollbacks: 0,
+      quietRollbacks: 0,
       haltedReason: null,
     });
     expect(countReport(counts, { ...tally, rolledBack: 1 })).toEqual({
       attempts: 3,
       successes: 2,
       rollbacks: 1,
+      quietRollbacks: 0,
       haltedReason: 'Halted: rolled back on 1 of 3 frames',
     });
     expect(
@@ -337,6 +407,60 @@ describe('what a report adds', () => {
     expect(countReport({ ...counts, paused: true }, { ...tally, rolledBack: 1 })).toMatchObject({
       rollbacks: 1,
       haltedReason: null,
+    });
+  });
+
+  const counts = {
+    stage: 'all',
+    paused: false,
+    attempts: 0,
+    successes: 0,
+    rollbacks: 0,
+    quietRollbacks: 0,
+  } as const;
+  const tally = {
+    app: 'home',
+    versionCode: 4,
+    installed: 0,
+    healthy: 0,
+    rolledBack: 0,
+    quiet: 0,
+  } as const;
+
+  it('keeps an all release going when one frame went quiet, as home-17 did', () => {
+    const live = { ...counts, stage: 'all', attempts: 14, successes: 14 } as const;
+    expect(
+      countReport(live, { ...tally, installed: 1, healthy: 0, rolledBack: 1, quiet: 1 }),
+    ).toEqual({
+      attempts: 15,
+      successes: 14,
+      rollbacks: 1,
+      quietRollbacks: 1,
+      haltedReason: null,
+    });
+    expect(
+      countReport(live, { ...tally, installed: 1, healthy: 0, rolledBack: 1, quiet: 0 }),
+    ).toMatchObject({
+      rollbacks: 1,
+      quietRollbacks: 0,
+      haltedReason: 'Halted: rolled back on 1 of 15 frames',
+    });
+  });
+
+  it('halts an all release once frames go quiet one in four', () => {
+    const live = {
+      ...counts,
+      stage: 'all',
+      attempts: 12,
+      rollbacks: 2,
+      quietRollbacks: 2,
+    } as const;
+    expect(
+      countReport(live, { ...tally, installed: 0, healthy: 0, rolledBack: 1, quiet: 1 }),
+    ).toMatchObject({
+      rollbacks: 3,
+      quietRollbacks: 3,
+      haltedReason: 'Halted: rolled back on 3 of 12 frames',
     });
   });
 });
@@ -589,6 +713,13 @@ describe('a release document as other writers leave it', () => {
 
   it('reads a fault it cannot make sense of as a fault build', () => {
     expect(parsedRelease('home-4', { ...STORED_RELEASE, fault: 7 })?.fault).not.toBeNull();
+  });
+
+  it('reads a release from before quiet rollbacks were counted as none quiet', () => {
+    expect(parsedRelease('home-4', { ...STORED_RELEASE, rollbacks: 1 })).toMatchObject({
+      rollbacks: 1,
+      quietRollbacks: 0,
+    });
   });
 
   it('is not a release under any id but its own', () => {
