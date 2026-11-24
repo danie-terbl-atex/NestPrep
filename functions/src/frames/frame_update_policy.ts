@@ -293,7 +293,7 @@ export interface CountedRelease {
 export function countReport(release: ReleaseCounts, tally: ReleaseTally): CountedRelease {
   const attempts = release.attempts + tally.installed;
   const rollbacks = release.rollbacks + tally.rolledBack;
-  const quietRollbacks = release.quietRollbacks + tally.quiet;
+  const quietRollbacks = quietOf(release.rollbacks, release.quietRollbacks) + tally.quiet;
   const halts =
     tally.rolledBack > 0 &&
     !release.paused &&

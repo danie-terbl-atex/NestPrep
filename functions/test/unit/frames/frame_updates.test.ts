@@ -479,6 +479,21 @@ describe('what a report adds', () => {
     ).toMatchObject({ haltedReason: null });
   });
 
+  it('repairs a quiet count left above the rollbacks by a hand edit', () => {
+    const edited = {
+      ...counts,
+      stage: 'all',
+      attempts: 100,
+      rollbacks: 4,
+      quietRollbacks: 5,
+    } as const;
+    expect(countReport(edited, { ...tally, rolledBack: 1, quiet: 0 })).toMatchObject({
+      rollbacks: 5,
+      quietRollbacks: 0,
+      haltedReason: 'Halted: rolled back on 5 of 100 frames',
+    });
+  });
+
   it('still counts a rollback from before quiet ones were told apart as a crash', () => {
     const legacy = { ...counts, stage: 'all', attempts: 15, successes: 14, rollbacks: 1 } as const;
     expect(countReport(legacy, { ...tally, rolledBack: 1, quiet: 1 })).toMatchObject({
