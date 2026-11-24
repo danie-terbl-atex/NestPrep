@@ -266,18 +266,20 @@ describe('a rollback halts a rollout', () => {
     expect(haltsAfterRollback('all', 0, 1, 0)).toBe(true);
   });
 
-  it('not for one frame that went quiet once it is all', () => {
+  it('not for one or two frames that went quiet once it is all', () => {
     expect(haltsAfterRollback('all', 15, 1, 1)).toBe(false);
     expect(haltsAfterRollback('all', 1, 1, 1)).toBe(false);
     expect(haltsAfterRollback('all', 8, 2, 2)).toBe(false);
   });
 
-  it('for at least three quiet frames and one in four once it is all', () => {
+  it('at three or more rollbacks and one in ten, quiet or not, once it is all', () => {
     expect(haltsAfterRollback('all', 3, 3, 3)).toBe(true);
-    expect(haltsAfterRollback('all', 12, 3, 3)).toBe(true);
-    expect(haltsAfterRollback('all', 13, 3, 3)).toBe(false);
-    expect(haltsAfterRollback('all', 100, 25, 25)).toBe(true);
-    expect(haltsAfterRollback('all', 101, 25, 25)).toBe(false);
+    expect(haltsAfterRollback('all', 30, 3, 3)).toBe(true);
+    expect(haltsAfterRollback('all', 31, 3, 3)).toBe(false);
+    expect(haltsAfterRollback('all', 100, 10, 10)).toBe(true);
+    expect(haltsAfterRollback('all', 101, 10, 10)).toBe(false);
+    expect(haltsAfterRollback('all', 40, 10, 9)).toBe(true);
+    expect(haltsAfterRollback('all', 32, 8, 7)).toBe(true);
   });
 
   it('counts the crashes apart from the quiet frames', () => {
@@ -286,35 +288,46 @@ describe('a rollback halts a rollout', () => {
     expect(haltsAfterRollback('all', 41, 3, 1)).toBe(false);
   });
 
-  it('never trusts more quiet frames than rollbacks', () => {
-    expect(haltsAfterRollback('all', 15, 1, 5)).toBe(false);
-    expect(haltsAfterRollback('all', 3, 3, 9)).toBe(true);
+  it('counts every rollback as a crash when more are quiet than rolled back', () => {
+    expect(haltsAfterRollback('all', 15, 1, 5)).toBe(true);
+    expect(haltsAfterRollback('all', 20, 1, 2)).toBe(true);
+    expect(haltsAfterRollback('all', 21, 1, 2)).toBe(false);
   });
 
   it('never in draft', () => {
     expect(haltsAfterRollback('draft', 1, 1, 0)).toBe(false);
   });
 
-  it('and says how many of how many', () => {
-    expect(haltReason(3, 1)).toBe('Halted: rolled back on 1 of 3 frames');
-    expect(haltReason(0, 1)).toBe('Halted: rolled back on 1 of 1 frames');
+  it('and says how many of how many, and how many went quiet', () => {
+    expect(haltReason(3, 1, 0)).toBe('Halted: rolled back on 1 of 3 frames');
+    expect(haltReason(0, 1, 0)).toBe('Halted: rolled back on 1 of 1 frames');
+    expect(haltReason(12, 3, 2)).toBe(
+      'Halted: rolled back on 3 of 12 frames, 2 of them went quiet',
+    );
+    expect(haltReason(5, 1, 4)).toBe('Halted: rolled back on 1 of 5 frames');
   });
 });
 
 describe('a quiet rollback', () => {
-  it('is a frame that missed its probation deadline or never beat', () => {
+  it('is a frame that beat, missed its probation deadline and was restored', () => {
     expect(isQuietRollback('deadline, inPlace')).toBe(true);
-    expect(isQuietRollback('noHeartbeat, inPlace')).toBe(true);
     expect(isQuietRollback('deadline, reinstall')).toBe(true);
-    expect(isQuietRollback('deadline')).toBe(true);
   });
 
-  it('is never a crash, a reboot loop, or anything it cannot read', () => {
+  it('is never a frame that never beat, a crash, a reboot loop or a failed rescue', () => {
+    expect(isQuietRollback('noHeartbeat, inPlace')).toBe(false);
+    expect(isQuietRollback('noHeartbeat, reinstall')).toBe(false);
     expect(isQuietRollback('crashLoop, inPlace')).toBe(false);
     expect(isQuietRollback('rebootLoop, inPlace')).toBe(false);
+    expect(isQuietRollback('deadline, pinFailed')).toBe(false);
+    expect(isQuietRollback('deadline, uninstallFailed')).toBe(false);
     expect(isQuietRollback('noGoodApk')).toBe(false);
+  });
+
+  it('is nothing it cannot read', () => {
+    expect(isQuietRollback('deadline')).toBe(false);
+    expect(isQuietRollback(' deadline, inPlace')).toBe(false);
     expect(isQuietRollback('restored deadline')).toBe(false);
-    expect(isQuietRollback('deadlines, inPlace')).toBe(false);
     expect(isQuietRollback('')).toBe(false);
     expect(isQuietRollback(null)).toBe(false);
     expect(isQuietRollback(undefined)).toBe(false);
@@ -363,11 +376,12 @@ describe('what a report adds', () => {
       releaseTallies([
         event('a-000001', { kind: 'rolledBack', detail: 'deadline, inPlace' }),
         event('b-000001', { kind: 'rolledBack', detail: 'crashLoop, inPlace' }),
-        event('c-000001', { kind: 'rolledBack', detail: 'noHeartbeat, inPlace' }),
+        event('c-000001', { kind: 'rolledBack', detail: 'deadline, reinstall' }),
         event('d-000001', { kind: 'rolledBack', detail: null }),
         event('e-000001', { kind: 'installFailed', detail: 'deadline, inPlace' }),
+        event('f-000001', { kind: 'rolledBack', detail: 'noHeartbeat, inPlace' }),
       ]),
-    ).toEqual([{ app: 'home', versionCode: 4, installed: 0, healthy: 0, rolledBack: 4, quiet: 2 }]);
+    ).toEqual([{ app: 'home', versionCode: 4, installed: 0, healthy: 0, rolledBack: 5, quiet: 2 }]);
   });
 
   it('halts the release only when it carries a rollback', () => {
@@ -447,21 +461,34 @@ describe('what a report adds', () => {
     });
   });
 
-  it('halts an all release once frames go quiet one in four', () => {
+  it('halts an all release at three rollbacks and one in ten, and says how many went quiet', () => {
     const live = {
       ...counts,
       stage: 'all',
-      attempts: 12,
+      attempts: 30,
       rollbacks: 2,
       quietRollbacks: 2,
     } as const;
-    expect(
-      countReport(live, { ...tally, installed: 0, healthy: 0, rolledBack: 1, quiet: 1 }),
-    ).toMatchObject({
+    expect(countReport(live, { ...tally, rolledBack: 1, quiet: 1 })).toMatchObject({
       rollbacks: 3,
       quietRollbacks: 3,
-      haltedReason: 'Halted: rolled back on 3 of 12 frames',
+      haltedReason: 'Halted: rolled back on 3 of 30 frames, 3 of them went quiet',
     });
+    expect(
+      countReport({ ...live, attempts: 31 }, { ...tally, rolledBack: 1, quiet: 1 }),
+    ).toMatchObject({ haltedReason: null });
+  });
+
+  it('still counts a rollback from before quiet ones were told apart as a crash', () => {
+    const legacy = { ...counts, stage: 'all', attempts: 15, successes: 14, rollbacks: 1 } as const;
+    expect(countReport(legacy, { ...tally, rolledBack: 1, quiet: 1 })).toMatchObject({
+      rollbacks: 2,
+      quietRollbacks: 1,
+      haltedReason: 'Halted: rolled back on 2 of 15 frames, 1 of them went quiet',
+    });
+    expect(
+      countReport({ ...legacy, quietRollbacks: 1 }, { ...tally, rolledBack: 1, quiet: 1 }),
+    ).toMatchObject({ rollbacks: 2, quietRollbacks: 2, haltedReason: null });
   });
 });
 

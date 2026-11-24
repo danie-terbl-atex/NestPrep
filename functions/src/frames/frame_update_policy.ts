@@ -50,10 +50,10 @@ const WINDOW_STARTS = 60;
 const WINDOW_ENDS = 5 * 60;
 export const FRAME_UPDATE_FALLBACK_ZONE = 'Africa/Johannesburg';
 
-const HALT_ALL_ONE_IN = 20;
-const HALT_ALL_QUIET_AT_LEAST = 3;
-const HALT_ALL_QUIET_ONE_IN = 4;
-const QUIET_CAUSES: ReadonlySet<string> = new Set(['deadline', 'noHeartbeat']);
+const HALT_ALL_CRASH_ONE_IN = 20;
+const HALT_ALL_AT_LEAST = 3;
+const HALT_ALL_ONE_IN = 10;
+const QUIET_DETAILS: ReadonlySet<string> = new Set(['deadline, inPlace', 'deadline, reinstall']);
 
 export const FRAME_NEW_DEVICE_PER_ADDRESS: RateLimitRule = {
   name: 'checkFrameUpdate:newDevice',
@@ -180,13 +180,12 @@ export function checkAfterSeconds(now: Date, installNowUntil: Date | null): numb
 }
 
 /**
- * A frame that never stayed up for its probation without a crash or a reboot: asleep, locked
- * or hung, which one frame can't tell apart (NestPrep-Home ADR-0031). Any other or missing
- * detail is a crash.
+ * A frame that beat, then went quiet before its probation ended, and was restored: asleep or
+ * locked, or a hang one frame can't tell apart from that (NestPrep-Home ADR-0031). Anything
+ * else, including `noHeartbeat` and a rescue that failed, is a crash.
  */
 export function isQuietRollback(detail: string | null | undefined): boolean {
-  const cause = detail?.split(',')[0]?.trim();
-  return cause !== undefined && QUIET_CAUSES.has(cause);
+  return detail != null && QUIET_DETAILS.has(detail);
 }
 
 export function haltsAfterRollback(
@@ -198,16 +197,21 @@ export function haltsAfterRollback(
   if (stage === 'internal' || stage === 'some') return true;
   if (stage !== 'all') return false;
   const tried = Math.max(attempts, 1);
-  const quiet = Math.min(quietRollbacks, rollbacks);
-  const crashes = rollbacks - quiet;
+  const crashes = rollbacks - quietOf(rollbacks, quietRollbacks);
   return (
-    crashes * HALT_ALL_ONE_IN >= tried ||
-    (quiet >= HALT_ALL_QUIET_AT_LEAST && quiet * HALT_ALL_QUIET_ONE_IN >= tried)
+    crashes * HALT_ALL_CRASH_ONE_IN >= tried ||
+    (rollbacks >= HALT_ALL_AT_LEAST && rollbacks * HALT_ALL_ONE_IN >= tried)
   );
 }
 
-export function haltReason(attempts: number, rollbacks: number): string {
-  return `Halted: rolled back on ${String(rollbacks)} of ${String(Math.max(attempts, rollbacks))} frames`;
+export function haltReason(attempts: number, rollbacks: number, quietRollbacks: number): string {
+  const quiet = quietOf(rollbacks, quietRollbacks);
+  const of = `${String(rollbacks)} of ${String(Math.max(attempts, rollbacks))} frames`;
+  return `Halted: rolled back on ${of}${quiet > 0 ? `, ${String(quiet)} of them went quiet` : ''}`;
+}
+
+function quietOf(rollbacks: number, quietRollbacks: number): number {
+  return quietRollbacks > rollbacks ? 0 : quietRollbacks;
 }
 
 export function resumeOffset(range: string | undefined, size: number): number | null {
@@ -299,7 +303,7 @@ export function countReport(release: ReleaseCounts, tally: ReleaseTally): Counte
     successes: release.successes + tally.healthy,
     rollbacks,
     quietRollbacks,
-    haltedReason: halts ? haltReason(attempts, rollbacks) : null,
+    haltedReason: halts ? haltReason(attempts, rollbacks, quietRollbacks) : null,
   };
 }
 
