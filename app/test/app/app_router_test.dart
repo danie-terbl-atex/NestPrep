@@ -10,6 +10,7 @@ import 'package:nestprep/app/household_route.dart';
 import 'package:nestprep/app/household_shell.dart';
 import 'package:nestprep/app/lunch_route.dart';
 import 'package:nestprep/app/meals_route.dart';
+import 'package:nestprep/app/shell_safe_back.dart';
 import 'package:nestprep/app/subscription_route.dart';
 import 'package:nestprep/app/two_homes_route.dart';
 import 'package:nestprep/design/nest_kit.dart';
@@ -30,6 +31,7 @@ import 'package:nestprep/features/family_profiles/ui/family_member_screen.dart';
 import 'package:nestprep/features/family_profiles/ui/family_screen.dart';
 import 'package:nestprep/features/groceries/data/grocery_repository.dart';
 import 'package:nestprep/features/groceries/ui/grocery_list_screen.dart';
+import 'package:nestprep/features/home_care/data/home_care_library_repository.dart';
 import 'package:nestprep/features/household/data/household_directory.dart';
 import 'package:nestprep/features/household/data/household_repository.dart';
 import 'package:nestprep/features/household/data/invite_sharer.dart';
@@ -106,6 +108,7 @@ import '../support/fake_documents.dart';
 import '../support/fake_family_profiles.dart';
 import '../support/fake_feature_flag_source.dart';
 import '../support/fake_grocery_repository.dart';
+import '../support/fake_home_care.dart';
 import '../support/fake_household.dart';
 import '../support/fake_invite_sharer.dart';
 import '../support/fake_link_opener.dart';
@@ -256,6 +259,9 @@ void main() {
           Provider<BetaNumbersRepository>.value(value: betaNumbers),
           Provider<FamilyProfileRepository>.value(value: familyProfiles),
           Provider<LunchRepository>.value(value: lunches),
+          Provider<HomeCareLibraryRepository>.value(
+            value: FakeHomeCareLibraryRepository(),
+          ),
           // The share screen's invite line reads the invite link.
           Provider<InviteSharer>.value(value: FakeInviteSharer()),
           // Marking a child is the `setChildProfile` callable
@@ -277,7 +283,7 @@ void main() {
         ],
         child: MaterialApp.router(
           theme: nestThemeData(NestTheme.light()),
-          routerConfig: router,
+          routerConfig: withShellSafeBack(router),
         ),
       ),
     );
@@ -972,6 +978,20 @@ void main() {
         expect(tester.takeException(), isNull, reason: tab.name);
         expect(find.byType(HouseholdOverLimitScreen), findsOneWidget);
       }
+    });
+
+    testWidgets('the system back button on the stop does not throw', (
+      tester,
+    ) async {
+      await pumpApp(tester, subscriptions: SubscriptionHarness());
+      await openWith(tester, five);
+      expect(find.byType(HouseholdOverLimitScreen), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(HouseholdOverLimitScreen), findsOneWidget);
     });
 
     testWidgets('still reaches the people screen and the plan', (tester) async {

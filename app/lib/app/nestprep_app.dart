@@ -12,6 +12,7 @@ import 'app_providers.dart';
 import 'app_router.dart';
 import 'firebase_bootstrap.dart';
 import 'notification_host.dart';
+import 'shell_safe_back.dart';
 
 class NestPrepApp extends StatelessWidget {
   const NestPrepApp({required this.services, super.key});
@@ -42,6 +43,7 @@ class _NestPrepRouterHostState extends State<_NestPrepRouterHost> {
     context.read<SessionController>(),
     context.read<PendingInvite>(),
   );
+  late final _routerConfig = withShellSafeBack(_router);
 
   @override
   void dispose() {
@@ -58,7 +60,7 @@ class _NestPrepRouterHostState extends State<_NestPrepRouterHost> {
       themeMode:
           context.watch<AppearanceController?>()?.appearance.themeMode ??
           ThemeMode.system,
-      routerConfig: _router,
+      routerConfig: _routerConfig,
       // Where a push meets the running app (notifications ADR-0001).
       builder: (context, child) => PatchRestartHost(
         child: NotificationHost(
