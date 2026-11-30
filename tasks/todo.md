@@ -8,6 +8,7 @@ Daniel 2026-11-30: deploy the recipe fixes, an Android store build with every gr
 - [x] `tools/shorebird.sh release ios-testflight`: Release 1.0.0+28 with `NESTPREP_TESTFLIGHT=on` (sells nothing). First run refused "kernels from more than one IPA build" again; moved `.dart_tool/flutter_build` aside and the retry published
 - [x] Uploaded via `xcodebuild -exportArchive` (destination upload, team UY92F2EKT8): Upload succeeded
 - [ ] Daniel: upload the .aab to Play; add iOS build 28 to the external TestFlight group and submit it for beta review. Never send it to App Review
+- [x] Play approved and live; `c36bbc24` every shop `always` on Android again, patch 1 to Android 1.0.0+28, staging then promoted to stable (no native or asset changes)
 - Patches: `tools/shorebird.sh patch android 1.0.0+28`, `tools/shorebird.sh patch ios-testflight 1.0.0+28`
 
 # iOS 1.0.0+27 for external TestFlight: everything on, nothing sold (subscriptions ADR-0014)
