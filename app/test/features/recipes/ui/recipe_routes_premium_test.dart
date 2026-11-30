@@ -12,6 +12,7 @@ import 'package:nestprep/features/meal_planning/ui/meals_screen.dart';
 import 'package:nestprep/features/recipes/data/recipe_photo_source.dart';
 import 'package:nestprep/features/recipes/data/recipe_repository.dart';
 import 'package:nestprep/features/recipes/model/recipe_import_way.dart';
+import 'package:nestprep/features/recipes/ui/our_recipes_screen.dart';
 import 'package:nestprep/features/recipes/ui/recipe_builder_screen.dart';
 import 'package:nestprep/features/recipes/ui/recipe_discovery_view.dart';
 import 'package:nestprep/features/recipes/ui/recipe_document_screen.dart';
@@ -90,6 +91,7 @@ void main() {
       slot: MealSlot.dinner,
       day: CalendarDate(2026, 10, 22),
     ),
+    'seeing all our own': MealsRoute.ourRecipesPathFor(id),
     'adding one': MealsRoute.newRecipePathFor(id),
     'editing one': MealsRoute.editRecipePathFor(id, 'bobotie'),
     'importing from a link': MealsRoute.importRecipePathFor(
@@ -110,6 +112,7 @@ void main() {
         findsOneWidget,
       );
       for (final screen in [
+        OurRecipesScreen,
         RecipeScreen,
         RecipePickerScreen,
         RecipeBuilderScreen,

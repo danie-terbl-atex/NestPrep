@@ -131,6 +131,11 @@ abstract final class RecipeCopy {
     RecipeShelfKind.somethingSweet => 'Something sweet',
   };
 
+  static String seeAll(int count) => 'See all ($count)';
+  static const oursEmptyTitle = 'No family recipes yet';
+  static const oursEmptyMessage =
+      'Recipes your family adds are kept here, all in one place.';
+
   static const allRecipes = 'All recipes';
   static String matchCount(int count) =>
       count == 1 ? '1 recipe' : '$count recipes';

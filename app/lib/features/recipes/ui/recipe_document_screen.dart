@@ -22,7 +22,7 @@ class RecipeDocumentScreen extends StatefulWidget {
   final ValueChanged<RecipeDraft> onOpenBuilder;
 
   /// A recipe of several that could not be saved as it was.
-  final ValueChanged<RecipeDraft> onFinish;
+  final Future<bool> Function(RecipeDraft draft) onFinish;
   final VoidCallback onSeeRecipes;
   final VoidCallback onBack;
 

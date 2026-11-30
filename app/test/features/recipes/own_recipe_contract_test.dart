@@ -122,6 +122,7 @@ void main() {
     final wire = CallableOwnRecipeRepository.wireOf(
       householdId: 'h',
       recipeId: 'own-1',
+      attemptId: 'a1',
       recipe: const OwnRecipeSave(
         name: 'Bobotie',
         summary: '',
@@ -178,6 +179,28 @@ void main() {
             details: reason == null ? null : {'reason': reason},
           ),
         );
+
+    test('a recipe the household already has names the one it has', () {
+      final failure = failureFromOwnRecipeCallable(
+        FirebaseFunctionsException(
+          code: 'already-exists',
+          message: 'server words',
+          details: {'reason': 'alreadySaved', 'recipeId': 'own-1'},
+        ),
+      );
+      expect(
+        failure,
+        isA<OwnRecipeFailure>()
+            .having((f) => f.problem, 'problem', OwnRecipeProblem.alreadySaved)
+            .having((f) => f.recipeId, 'recipeId', 'own-1'),
+      );
+    });
+
+    test('a connection iOS dropped is no answer, not a refusal', () {
+      expect(mapped('unknown'), isA<UnavailableFailure>());
+      expect(mapped('deadline-exceeded'), isA<UnavailableFailure>());
+      expect(mapped('internal'), isA<UnknownFailure>());
+    });
 
     test('premium is the paywall\'s, on this feature', () {
       final failure = mapped('failed-precondition', 'premiumRequired');

@@ -84,9 +84,13 @@ final class RecipeDiscovery {
   static final _epoch = CalendarDate(2026, 1, 1);
 
   static RecipeShelf? _shelf(RecipeShelfKind kind, List<Recipe> recipes) {
-    final on = recipes.where(kind.matches).take(RecipeShelf.limit).toList();
+    final on = recipes.where(kind.matches).toList();
     return on.length < kind.fewestOnShelf
         ? null
-        : RecipeShelf(kind: kind, recipes: on);
+        : RecipeShelf(
+            kind: kind,
+            recipes: on.take(RecipeShelf.limit).toList(),
+            total: on.length,
+          );
   }
 }

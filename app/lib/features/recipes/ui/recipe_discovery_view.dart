@@ -6,6 +6,7 @@ import '../../../shared/async/async_state.dart';
 import '../../../shared/copy/app_copy.dart';
 import '../model/recipe_catalogue.dart';
 import '../model/recipe_discovery.dart';
+import '../model/recipe_shelf.dart';
 import '../state/recipe_catalogue_controller.dart';
 import 'recipe_card.dart';
 import 'recipe_discovery_skeleton.dart';
@@ -24,9 +25,10 @@ import 'recipe_tonight_card.dart';
 /// can change it, never instead of them. Where a recipe opens is the
 /// screen's to decide (`FE-17`).
 class RecipeDiscoveryView extends StatelessWidget {
-  const RecipeDiscoveryView({required this.onOpen, super.key});
+  const RecipeDiscoveryView({required this.onOpen, this.onSeeOurs, super.key});
 
   final RecipeOpened onOpen;
+  final VoidCallback? onSeeOurs;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +51,7 @@ class RecipeDiscoveryView extends StatelessWidget {
         discovery: discovery,
         controller: controller,
         onOpen: onOpen,
+        onSeeOurs: onSeeOurs,
       ),
       AsyncData() => const RecipeDiscoverySkeleton(),
     };
@@ -61,12 +64,14 @@ class _Discovery extends StatelessWidget {
     required this.discovery,
     required this.controller,
     required this.onOpen,
+    required this.onSeeOurs,
   });
 
   final RecipeCatalogue catalogue;
   final RecipeDiscovery discovery;
   final RecipeCatalogueController controller;
   final RecipeOpened onOpen;
+  final VoidCallback? onSeeOurs;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +118,11 @@ class _Discovery extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.only(top: NestSpace.huge),
             sliver: SliverToBoxAdapter(
-              child: RecipeShelfRow(shelf: shelf, onOpen: onOpen),
+              child: RecipeShelfRow(
+                shelf: shelf,
+                onOpen: onOpen,
+                onSeeAll: shelf.kind == RecipeShelfKind.ours ? onSeeOurs : null,
+              ),
             ),
           ),
         SliverPadding(

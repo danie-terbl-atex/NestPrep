@@ -163,8 +163,16 @@ final class RecipeDocumentController extends ChangeNotifier {
     if (at >= _rows.length || _rows[at].state != DocumentImportState.failed) {
       return;
     }
-    if (_document == null) return;
+    if (_document == null && _rows[at].draft == null) return;
     await _run([at]);
+  }
+
+  void finished(int at) {
+    if (at >= _rows.length ||
+        _rows[at].state != DocumentImportState.unfinished) {
+      return;
+    }
+    _setRow(at, DocumentImportState.saved);
   }
 
   Future<void> _read(PickedPdf pdf) async {
@@ -233,10 +241,13 @@ final class RecipeDocumentController extends ChangeNotifier {
     _notify();
   }
 
+  /// A row that failed after its read keeps the draft, so trying again saves
+  /// the same recipe without reading it twice.
   Future<void> _import(int at) async {
-    _setRow(at, DocumentImportState.reading);
+    var draft = _rows[at].draft;
+    _setRow(at, DocumentImportState.reading, draft: draft);
     try {
-      final draft = await _drafted(_rows[at].recipe);
+      draft ??= await _drafted(_rows[at].recipe);
       if (_isDisposed) return;
       if (draft == null) return _setRow(at, DocumentImportState.notARecipe);
       final isSaved = await _importer.save(draft);
@@ -246,7 +257,7 @@ final class RecipeDocumentController extends ChangeNotifier {
         draft: isSaved ? null : draft,
       );
     } on AppFailure catch (failure) {
-      _setRow(at, DocumentImportState.failed, failure: failure);
+      _setRow(at, DocumentImportState.failed, failure: failure, draft: draft);
     }
   }
 

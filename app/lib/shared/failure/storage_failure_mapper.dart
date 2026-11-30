@@ -13,17 +13,14 @@ AppFailure failureFromStorage(Object error) {
   if (error is AppFailure) return error;
   if (error is! FirebaseException) return UnknownFailure(error);
   AppLog.failure('storage', code: error.code, error: error);
-  return switch (error.code) {
-    'storage/unauthorized' ||
-    'storage/invalid-argument' => const PermissionDeniedFailure(),
-    'storage/canceled' => const DocumentFailure(
-      DocumentProblem.uploadCancelled,
-    ),
-    'storage/object-not-found' ||
-    'storage/bucket-not-found' => const NotFoundFailure(),
-    'storage/unauthenticated' => const SessionExpiredFailure(),
-    'storage/retry-limit-exceeded' ||
-    'storage/server-file-wrong-size' => const UnavailableFailure(),
+  // The plugins send bare codes; the web SDK's prefixed ones are kept too.
+  return switch (error.code.replaceFirst('storage/', '')) {
+    'unauthorized' || 'invalid-argument' => const PermissionDeniedFailure(),
+    'canceled' => const DocumentFailure(DocumentProblem.uploadCancelled),
+    'object-not-found' || 'bucket-not-found' => const NotFoundFailure(),
+    'unauthenticated' => const SessionExpiredFailure(),
+    'retry-limit-exceeded' ||
+    'server-file-wrong-size' => const UnavailableFailure(),
     _ => UnknownFailure(error),
   };
 }

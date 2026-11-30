@@ -130,15 +130,17 @@ void main() {
   });
 
   group('Cloud Storage has its own codes, and they are mapped too', () {
-    // Storage reports `storage/...` rather than the gRPC codes Firestore uses,
-    // so the shared mapper cannot read them at all.
+    // The iOS and Android plugins send bare codes (`retry-limit-exceeded`);
+    // the web SDK prefixes them with `storage/`. Both must map.
     for (final (code, expected) in [
+      ('unauthorized', PermissionDeniedFailure),
+      ('canceled', DocumentFailure),
+      ('object-not-found', NotFoundFailure),
+      ('unauthenticated', SessionExpiredFailure),
+      ('retry-limit-exceeded', UnavailableFailure),
+      ('quota-exceeded', UnknownFailure),
       ('storage/unauthorized', PermissionDeniedFailure),
-      ('storage/canceled', DocumentFailure),
-      ('storage/object-not-found', NotFoundFailure),
-      ('storage/unauthenticated', SessionExpiredFailure),
       ('storage/retry-limit-exceeded', UnavailableFailure),
-      ('storage/quota-exceeded', UnknownFailure),
     ]) {
       test('$code becomes $expected', () {
         final failure = failureFromStorage(
@@ -152,7 +154,7 @@ void main() {
 
     test('a cancelled upload is named as one, not as a permission problem', () {
       final failure = failureFromStorage(
-        FirebaseException(plugin: 'firebase_storage', code: 'storage/canceled'),
+        FirebaseException(plugin: 'firebase_storage', code: 'canceled'),
       );
       expect(
         (failure as DocumentFailure).problem,

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
-import { FieldValue, type DocumentReference } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { monthKeyIn } from '../../src/ai/usage_rules';
@@ -8,6 +8,7 @@ import { expectRefusal, householdOfTwo } from './calendar_sync_fixture';
 import {
   adminAuth,
   adminBucket,
+  CallFailed,
   adminDb,
   callAs,
   clearFirestore,
@@ -390,6 +391,113 @@ describe('saving a household’s own recipe', () => {
       save(await aKidDevice(householdId), householdId, newRecipeId()),
       'kidAccount',
     );
+  });
+});
+
+describe('saving a recipe the household already has', () => {
+  const LINK = 'https://drizzleanddip.com/bobotie';
+
+  const fromLink = (sourceUrl: string): Record<string, unknown> => ({
+    origin: 'link',
+    sourceUrl,
+    sourceName: 'drizzleanddip.com',
+  });
+
+  async function refusal(call: Promise<unknown>): Promise<CallFailed> {
+    const error: unknown = await call.then(
+      () => null,
+      (thrown: unknown) => thrown,
+    );
+    expect(error).toBeInstanceOf(CallFailed);
+    return error as CallFailed;
+  }
+
+  const ownCount = async (householdId: string): Promise<number> =>
+    (await home(householdId).collection('recipes').count().get()).data().count;
+
+  it('refuses the same link under a new id, naming the one it already has', async () => {
+    const { sam, thandi, householdId } = await aPremiumHousehold();
+    const first = newRecipeId();
+    await save(sam, householdId, first, fromLink(LINK));
+
+    const refused = await refusal(save(thandi, householdId, newRecipeId(), fromLink(LINK)));
+
+    expect(refused.status).toBe('ALREADY_EXISTS');
+    expect(refused.details).toEqual({ reason: 'alreadySaved', recipeId: first });
+    expect(await ownCount(householdId)).toBe(1);
+  });
+
+  it('reads www., a trailing slash, a fragment and tracking as the same link', async () => {
+    const { sam, householdId } = await aPremiumHousehold();
+    const first = newRecipeId();
+    await save(sam, householdId, first, fromLink(LINK));
+
+    for (const again of [
+      'https://www.drizzleanddip.com/bobotie',
+      'https://drizzleanddip.com/bobotie/',
+      'HTTPS://DrizzleAndDip.com/bobotie#method',
+      'https://www.drizzleanddip.com/bobotie/?utm_source=instagram&fbclid=abc',
+    ]) {
+      const refused = await refusal(save(sam, householdId, newRecipeId(), fromLink(again)));
+      expect(refused.details, again).toEqual({ reason: 'alreadySaved', recipeId: first });
+    }
+    expect(await ownCount(householdId)).toBe(1);
+  });
+
+  it('finds a recipe saved before links were keyed, by its link as stored', async () => {
+    const { sam, householdId } = await aPremiumHousehold();
+    const older = newRecipeId();
+    await home(householdId)
+      .collection('recipes')
+      .doc(older)
+      .set({ name: 'Bobotie', source: 'own', sourceUrl: LINK });
+
+    const refused = await refusal(save(sam, householdId, newRecipeId(), fromLink(LINK)));
+
+    expect(refused.details).toEqual({ reason: 'alreadySaved', recipeId: older });
+  });
+
+  it('still updates the same id, and saves a different link', async () => {
+    const { sam, householdId } = await aPremiumHousehold();
+    const recipeId = newRecipeId();
+    await save(sam, householdId, recipeId, fromLink(LINK));
+    expect((await save(sam, householdId, recipeId, fromLink(LINK))).created).toBe(false);
+    const stored = await home(householdId).collection('recipes').doc(recipeId).get();
+    expect(stored.get('sourceKey')).toBe(LINK);
+
+    const other = await save(
+      sam,
+      householdId,
+      newRecipeId(),
+      fromLink('https://drizzleanddip.com/bobotie-two'),
+    );
+    expect(other.created).toBe(true);
+    expect(await ownCount(householdId)).toBe(2);
+  });
+
+  it('with no link, refuses the same name added in the last quarter hour, and not after', async () => {
+    const { sam, householdId } = await aPremiumHousehold();
+    const first = newRecipeId();
+    await save(sam, householdId, first, { origin: 'document', sourceName: 'Dough it easy' });
+
+    const refused = await refusal(
+      save(sam, householdId, newRecipeId(), { name: '  BOBOTIE ', origin: 'photo' }),
+    );
+    expect(refused.details).toEqual({ reason: 'alreadySaved', recipeId: first });
+    expect(await ownCount(householdId)).toBe(1);
+
+    await home(householdId)
+      .collection('recipes')
+      .doc(first)
+      .update({ createdAt: Timestamp.fromMillis(Date.now() - 16 * 60_000) });
+    expect((await save(sam, householdId, newRecipeId())).created).toBe(true);
+    expect(await ownCount(householdId)).toBe(2);
+  });
+
+  it('with no link, saves another name at once', async () => {
+    const { sam, householdId } = await aPremiumHousehold();
+    await save(sam, householdId, newRecipeId());
+    expect((await save(sam, householdId, newRecipeId(), { name: 'Sosaties' })).created).toBe(true);
   });
 });
 

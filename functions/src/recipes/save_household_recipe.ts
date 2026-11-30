@@ -1,12 +1,19 @@
-import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  Timestamp,
+  type CollectionReference,
+  type Firestore,
+  type Transaction,
+} from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
-import { onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { z } from 'zod';
 
 import { normalisedName } from '../home_care/restock_decision';
 import { householdRef } from '../household/documents';
 import { parseInput, requireUid } from '../household/parse_input';
 import { db } from '../shared/firestore';
-import { pageLink } from '../shared/page_link';
+import { pageLink, pageLinkKey } from '../shared/page_link';
 import { objectStore, type ObjectStore } from '../shared/storage';
 import { refuseOwnRecipe } from './errors';
 import { HOUSEHOLD_RECIPES } from './household_recipe';
@@ -30,6 +37,9 @@ export interface SaveHouseholdRecipeResult {
 }
 
 const TIDY_LOOKUP = 100;
+const REPEAT_WINDOW_MS = 15 * 60_000;
+
+const refusalDetails = z.object({ reason: z.string(), recipeId: z.string().optional() });
 
 export const saveHouseholdRecipe = onCall(
   { timeoutSeconds: 30, memory: '256MiB' },
@@ -37,27 +47,65 @@ export const saveHouseholdRecipe = onCall(
     const uid = requireUid(request.auth);
     const parsed = parseInput(saveHouseholdRecipeInput, request.data);
     const store = db();
-    const { memberId } = await ownRecipeEditorIn(store, parsed.householdId, uid);
-    const input = withPublicLinks(parsed);
-    const objects = objectStore();
-    const kept = photoPaths(input);
-    await requireEveryPhoto(objects, kept);
-
-    const created = await store.runTransaction((transaction) =>
-      writeRecipe(store, transaction, input, memberId),
-    );
-    await tidyPhotos(objects, input, kept);
-
-    logger.info('household recipe saved', {
-      householdId: input.householdId,
-      created,
-      lines: input.ingredients.length,
-      steps: input.steps.length,
-      photos: kept.length / 2,
-    });
-    return { id: input.recipeId, allergens: allergensOfOwnRecipe(input), created };
+    let memberId: string | null = null;
+    try {
+      memberId = (await ownRecipeEditorIn(store, parsed.householdId, uid)).memberId;
+      return await saveRecipe(store, parsed, memberId);
+    } catch (error) {
+      if (error instanceof HttpsError) logRefusal(parsed, memberId, error);
+      throw error;
+    }
   },
 );
+
+async function saveRecipe(
+  store: Firestore,
+  parsed: SaveHouseholdRecipeInput,
+  memberId: string,
+): Promise<SaveHouseholdRecipeResult> {
+  const input = withPublicLinks(parsed);
+  const objects = objectStore();
+  const kept = photoPaths(input);
+  await requireEveryPhoto(objects, kept);
+
+  const created = await store.runTransaction((transaction) =>
+    writeRecipe(store, transaction, input, memberId),
+  );
+  await tidyPhotos(objects, input, kept);
+
+  logger.info('household recipe saved', {
+    householdId: input.householdId,
+    recipeId: input.recipeId,
+    memberId,
+    origin: input.origin,
+    sourceHost: input.sourceUrl === null ? null : new URL(input.sourceUrl).hostname,
+    created,
+    deduped: false,
+    photos: kept.length / 2,
+    lines: input.ingredients.length,
+    steps: input.steps.length,
+    attemptId: input.attemptId,
+    appVersion: input.appVersion,
+  });
+  return { id: input.recipeId, allergens: allergensOfOwnRecipe(input), created };
+}
+
+function logRefusal(
+  input: SaveHouseholdRecipeInput,
+  memberId: string | null,
+  error: HttpsError,
+): void {
+  const details = refusalDetails.safeParse(error.details);
+  logger.warn('household recipe refused', {
+    householdId: input.householdId,
+    recipeId: input.recipeId,
+    memberId,
+    reason: details.success ? details.data.reason : error.code,
+    existingRecipeId: details.success ? details.data.recipeId : undefined,
+    attemptId: input.attemptId,
+    appVersion: input.appVersion,
+  });
+}
 
 function withPublicLinks(input: SaveHouseholdRecipeInput): SaveHouseholdRecipeInput {
   return {
@@ -107,6 +155,8 @@ async function writeRecipe(
     throw refuseOwnRecipe('notOwnRecipe');
   }
   if (!existing.exists) {
+    const twin = await savedTwinOf(transaction, recipes, input);
+    if (twin !== null) throw refuseOwnRecipe('alreadySaved', { recipeId: twin });
     // Inside the transaction, so two members adding the 300th at once can't both get through.
     const held = await transaction.get(recipes.where('source', '==', OWN_SOURCE).count());
     if (held.data().count >= MAX_OWN_RECIPES) throw refuseOwnRecipe('recipeLimitReached');
@@ -125,6 +175,28 @@ async function writeRecipe(
     transaction.update(mealRef, { name: input.name, nameKey: normalisedName(input.name) });
   }
   return !existing.exists;
+}
+
+async function savedTwinOf(
+  transaction: Transaction,
+  recipes: CollectionReference,
+  input: SaveHouseholdRecipeInput,
+): Promise<string | null> {
+  const own = recipes.where('source', '==', OWN_SOURCE);
+  if (input.sourceUrl !== null) {
+    const found = await Promise.all([
+      transaction.get(own.where('sourceKey', '==', pageLinkKey(input.sourceUrl)).limit(1)),
+      transaction.get(own.where('sourceUrl', '==', input.sourceUrl).limit(1)),
+    ]);
+    return found.flatMap(({ docs }) => docs)[0]?.id ?? null;
+  }
+  const since = Date.now() - REPEAT_WINDOW_MS;
+  const named = await transaction.get(own.where('nameKey', '==', normalisedName(input.name)));
+  const recent = named.docs.find((doc) => {
+    const createdAt: unknown = doc.get('createdAt');
+    return createdAt instanceof Timestamp && createdAt.toMillis() >= since;
+  });
+  return recent?.id ?? null;
 }
 
 async function tidyPhotos(

@@ -73,6 +73,7 @@ import 'package:nestprep/features/recipes/data/recipe_photo_picker.dart';
 import 'package:nestprep/features/recipes/data/recipe_photo_source.dart';
 import 'package:nestprep/features/recipes/data/recipe_repository.dart';
 import 'package:nestprep/features/recipes/model/recipe.dart';
+import 'package:nestprep/features/recipes/ui/our_recipes_screen.dart';
 import 'package:nestprep/features/recipes/ui/recipe_builder_screen.dart';
 import 'package:nestprep/features/recipes/ui/recipe_picker_screen.dart';
 import 'package:nestprep/features/recipes/ui/recipe_screen.dart';
@@ -458,6 +459,29 @@ void main() {
       find.text(RecipeFixtures.bobotie.name, skipOffstage: false),
       findsWidgets,
     );
+  });
+
+  testWidgets('every one of the family\'s own recipes has a list of its own, '
+      'which a link straight there leaves for the recipes', (tester) async {
+    await pumpApp(tester);
+    await signInWithAHousehold(tester);
+
+    router.go(MealsRoute.ourRecipesPathFor(Fixtures.householdId));
+    await settle(tester);
+    recipes.emitCatalogue([RecipeFixtures.bobotie]);
+    recipes.emitOwn([RecipeFixtures.own()]);
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(OurRecipesScreen), findsOneWidget);
+    expect(find.byType(RecipeScreen), findsNothing);
+    expect(find.text(RecipeFixtures.own().name), findsOneWidget);
+    expect(find.text(RecipeFixtures.bobotie.name), findsNothing);
+
+    await tester.tap(find.byTooltip(AppCopy.back));
+    await settle(tester);
+    expect(find.byType(OurRecipesScreen), findsNothing);
+    expect(find.byType(MealsScreen), findsOneWidget);
   });
 
   testWidgets('adding a recipe has its own address, ahead of any recipe\'s '

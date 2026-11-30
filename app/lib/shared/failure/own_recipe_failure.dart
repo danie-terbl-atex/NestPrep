@@ -1,6 +1,6 @@
 part of 'app_failure.dart';
 
-// The first seven are the server's `OWN_RECIPE_REFUSALS`, which
+// The first eight are the server's `OWN_RECIPE_REFUSALS`, which
 // `own_recipe_contract_test.dart` reads; the rest are the phone's.
 enum OwnRecipeProblem {
   householdRecipesOff,
@@ -10,6 +10,7 @@ enum OwnRecipeProblem {
   recipePhotoMissing,
   sourceLinkNotPublic,
   documentPageUnreadable,
+  alreadySaved,
   documentUnreadable,
   documentTooLong,
   documentTooLarge,
@@ -22,9 +23,12 @@ enum OwnRecipeProblem {
 }
 
 final class OwnRecipeFailure extends AppFailure {
-  const OwnRecipeFailure(this.problem);
+  const OwnRecipeFailure(this.problem, {this.recipeId});
 
   final OwnRecipeProblem problem;
+
+  /// The recipe the household already has, for [OwnRecipeProblem.alreadySaved].
+  final String? recipeId;
 }
 
 // All the phone's: it reads the page itself (recipes ADR-0008).

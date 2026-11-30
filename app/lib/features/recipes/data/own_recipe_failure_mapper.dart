@@ -13,7 +13,13 @@ AppFailure failureFromOwnRecipeCallable(FirebaseFunctionsException error) {
   }
   if (reason is String) {
     if (_named(OwnRecipeProblem.values, reason) case final problem?) {
-      return OwnRecipeFailure(problem);
+      return OwnRecipeFailure(
+        problem,
+        recipeId: switch (details) {
+          {'recipeId': final String recipeId} => recipeId,
+          _ => null,
+        },
+      );
     }
     if (_named(HouseholdProblem.values, reason) case final problem?) {
       return HouseholdFailure(problem);
@@ -22,7 +28,11 @@ AppFailure failureFromOwnRecipeCallable(FirebaseFunctionsException error) {
   return switch (error.code) {
     'unauthenticated' => const HouseholdFailure(HouseholdProblem.notSignedIn),
     'permission-denied' => const PermissionDeniedFailure(),
-    'unavailable' || 'deadline-exceeded' => const UnavailableFailure(),
+    // iOS reports a dropped or absent connection as `unknown`, which these
+    // Functions never send themselves.
+    'unavailable' ||
+    'deadline-exceeded' ||
+    'unknown' => const UnavailableFailure(),
     _ => UnknownFailure(error),
   };
 }

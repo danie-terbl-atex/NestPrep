@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../app/app_patch.dart';
 import '../../app/backend_target.dart';
+import '../../shared/log/app_log.dart';
 import '../../shared/log/best_effort.dart';
 
 /// Crash and unhandled-error reporting (observability ADR-0001).
@@ -40,6 +41,7 @@ abstract final class CrashReporting {
   static Future<void> install(BackendTarget target) async {
     final crashlytics = FirebaseCrashlytics.instance;
     await crashlytics.setCrashlyticsCollectionEnabled(shouldSend(target));
+    if (shouldSend(target)) AppLog.sendTo(_CrashlyticsTrail(crashlytics));
 
     // Errors from the framework: a build, a layout, a gesture callback.
     FlutterError.onError = (details) {
@@ -100,4 +102,19 @@ abstract final class CrashReporting {
   static void forceACrashForTesting() {
     throw StateError('NestPrep test crash — observability phase 1');
   }
+}
+
+/// Handled failures stay breadcrumbs; only `AppLog.unexpected` becomes a
+/// report (recipes ADR-0012 §6).
+final class _CrashlyticsTrail implements AppLogTrail {
+  const _CrashlyticsTrail(this._crashlytics);
+
+  final FirebaseCrashlytics _crashlytics;
+
+  @override
+  Future<void> breadcrumb(String line) => _crashlytics.log(line);
+
+  @override
+  Future<void> nonFatal(Object error, StackTrace stack, String reason) =>
+      _crashlytics.recordError(error, stack, reason: reason);
 }

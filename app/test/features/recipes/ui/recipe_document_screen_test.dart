@@ -78,7 +78,10 @@ void main() {
         ),
         child: RecipeDocumentScreen(
           onOpenBuilder: (_) {},
-          onFinish: finished.add,
+          onFinish: (draft) async {
+            finished.add(draft);
+            return false;
+          },
           onSeeRecipes: () => seen++,
           onBack: () {},
         ),

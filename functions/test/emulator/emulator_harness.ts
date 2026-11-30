@@ -28,6 +28,7 @@ export class CallFailed extends Error {
   constructor(
     readonly status: string,
     readonly reason: string | undefined,
+    readonly details: Readonly<Record<string, unknown>> = {},
   ) {
     super(`${status}${reason === undefined ? '' : ` (${reason})`}`);
     this.name = 'CallFailed';
@@ -132,10 +133,14 @@ export async function callAs<T>(user: TestUser | null, name: string, data: unkno
   });
   const body = (await response.json()) as {
     result?: T;
-    error?: { status?: string; details?: { reason?: string } };
+    error?: { status?: string; details?: { reason?: string } & Record<string, unknown> };
   };
   if (body.error !== undefined) {
-    throw new CallFailed(body.error.status ?? 'UNKNOWN', body.error.details?.reason);
+    throw new CallFailed(
+      body.error.status ?? 'UNKNOWN',
+      body.error.details?.reason,
+      body.error.details,
+    );
   }
   return body.result as T;
 }

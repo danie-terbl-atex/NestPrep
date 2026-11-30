@@ -132,6 +132,14 @@ describe('what a save accepts', () => {
     expect(accepts({ photo: photo('coverphoto'), gallery: [photo('coverphoto')] })).toBe(false);
   });
 
+  it('takes the app’s attempt and version, bounded, and does without them', () => {
+    expect(accepts({ attemptId: 'a'.repeat(64), appVersion: '1.4.2+57' })).toBe(true);
+    expect(accepts({ attemptId: 'a'.repeat(65) })).toBe(false);
+    expect(accepts({ appVersion: '1'.repeat(33) })).toBe(false);
+    expect(accepts({ attemptId: '' })).toBe(false);
+    expect(parsed()).not.toHaveProperty('attemptId');
+  });
+
   it('reads a blank optional text as none', () => {
     expect(parsed({ notes: '   ', sourceName: '' })).toMatchObject({
       notes: null,
@@ -206,6 +214,22 @@ describe('the document it becomes', () => {
         sourceUrl: null,
       },
     ]);
+  });
+
+  it('keys the name and the link, so a repeat of either can be found', () => {
+    expect(
+      ownRecipeContent(
+        parsed({
+          name: ' Gran’s   Bobotie ',
+          sourceUrl: 'https://www.drizzleanddip.com/b/?utm_x=1',
+        }),
+      ),
+    ).toMatchObject({
+      nameKey: 'gran’s bobotie',
+      sourceUrl: 'https://www.drizzleanddip.com/b/?utm_x=1',
+      sourceKey: 'https://drizzleanddip.com/b',
+    });
+    expect(ownRecipeContent(parsed())).toMatchObject({ nameKey: 'bobotie', sourceKey: null });
   });
 
   it('has none when none was named', () => {

@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
+import { normalisedName } from '../home_care/restock_decision';
 import { allergensMentionedIn } from '../plan_week/allergen_words';
 import { ALLERGENS, type Allergen } from '../plan_week/food_safety';
 import { INGREDIENT_UNITS, allergensOfRecipe } from '../plan_week/idea_recipe';
-import { PAGE_LINK_MAX } from '../shared/page_link';
+import { PAGE_LINK_MAX, pageLinkKey } from '../shared/page_link';
 import { COURSES } from './recipe';
 
 export const OWN_SOURCE = 'own';
@@ -27,6 +28,8 @@ export const OWN_RECIPE_LIMITS = {
   sourceName: 80,
   credit: 120,
   gallery: 5,
+  attemptId: 64,
+  appVersion: 32,
 } as const;
 
 export const OWN_RECIPE_CONTEXTS = ['breakfast', 'lunch', 'dinner'] as const;
@@ -83,6 +86,8 @@ export const saveHouseholdRecipeInput = z
     alsoContains: z.array(z.enum(ALLERGENS)).max(ALLERGENS.length),
     photo: photoInput.nullable(),
     gallery: z.array(photoInput).max(OWN_RECIPE_LIMITS.gallery),
+    attemptId: text(OWN_RECIPE_LIMITS.attemptId).optional(),
+    appVersion: text(OWN_RECIPE_LIMITS.appVersion).optional(),
   })
   .refine(
     ({ contexts, placement }) =>
@@ -158,6 +163,7 @@ export function ownRecipeContent(input: SaveHouseholdRecipeInput): Record<string
     ownRecipePhoto(input.householdId, input.recipeId, photo);
   return {
     name: input.name,
+    nameKey: normalisedName(input.name),
     summary: input.summary,
     source: OWN_SOURCE,
     contexts: input.contexts,
@@ -180,6 +186,7 @@ export function ownRecipeContent(input: SaveHouseholdRecipeInput): Record<string
     notes: input.notes,
     origin: input.origin,
     sourceUrl: input.sourceUrl,
+    sourceKey: input.sourceUrl === null ? null : pageLinkKey(input.sourceUrl),
     sourceName: input.sourceName,
     photo: input.photo === null ? null : stored(input.photo),
     gallery: input.gallery.map(stored),

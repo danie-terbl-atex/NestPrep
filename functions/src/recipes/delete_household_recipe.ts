@@ -5,7 +5,7 @@ import { onCall } from 'firebase-functions/v2/https';
 import { householdRef } from '../household/documents';
 import { parseInput, requireUid } from '../household/parse_input';
 import { db } from '../shared/firestore';
-import { objectStore } from '../shared/storage';
+import { objectStore, type ObjectStore } from '../shared/storage';
 import { refuseOwnRecipe } from './errors';
 import { HOUSEHOLD_RECIPES } from './household_recipe';
 import { OWN_SOURCE, deleteHouseholdRecipeInput, recipePhotoPrefix } from './own_recipe';
@@ -22,7 +22,7 @@ export const deleteHouseholdRecipe = onCall(
     const { householdId, recipeId } = parseInput(deleteHouseholdRecipeInput, request.data);
     const store = db();
     // No flag or premium: a lapsed household can still remove what it added.
-    await ownRecipeCallerIn(store, householdId, uid);
+    const { memberId } = await ownRecipeCallerIn(store, householdId, uid);
 
     const home = householdRef(store, householdId);
     const ref = home.collection(HOUSEHOLD_RECIPES).doc(recipeId);
@@ -37,9 +37,26 @@ export const deleteHouseholdRecipe = onCall(
       }
       if (recipe.exists) transaction.delete(ref);
     });
-    await objectStore().deletePrefix(recipePhotoPrefix(householdId, recipeId));
+    await removePhotos(objectStore(), householdId, recipeId);
 
-    logger.info('household recipe deleted', { householdId });
+    logger.info('household recipe deleted', { householdId, recipeId, memberId });
     return { deleted: true };
   },
 );
+
+export async function removePhotos(
+  objects: ObjectStore,
+  householdId: string,
+  recipeId: string,
+): Promise<void> {
+  try {
+    await objects.deletePrefix(recipePhotoPrefix(householdId, recipeId));
+  } catch (error) {
+    // The recipe is already gone, so this costs only stray files, never a failed delete.
+    logger.warn('household recipe photos not removed', {
+      householdId,
+      recipeId,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+}

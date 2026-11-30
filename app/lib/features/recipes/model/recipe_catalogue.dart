@@ -13,6 +13,10 @@ import 'recipe_meal_filter.dart';
 final class RecipeCatalogue {
   RecipeCatalogue(this.recipes)
     : byId = {for (final recipe in recipes) recipe.id: recipe},
+      own = [
+        for (final recipe in recipes)
+          if (recipe.isOwn) recipe,
+      ],
       _searchText = {
         for (final recipe in recipes) recipe.id: _searchTextOf(recipe),
       },
@@ -36,6 +40,7 @@ final class RecipeCatalogue {
   /// In name order, as the repository reads them.
   final List<Recipe> recipes;
   final Map<String, Recipe> byId;
+  final List<Recipe> own;
   final Map<String, String> _searchText;
 
   /// The meal chips worth offering, always starting with all of them.

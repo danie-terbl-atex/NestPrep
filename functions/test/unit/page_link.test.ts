@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PAGE_LINK_MAX, pageLink } from '../../src/shared/page_link';
+import { PAGE_LINK_MAX, pageLink, pageLinkKey } from '../../src/shared/page_link';
 
 const long = (length: number): string => {
   const head = 'https://example.com/';
@@ -79,5 +79,30 @@ describe('a link a frame opens', () => {
     expect(pageLink('https://local.example.com/')).toBe('https://local.example.com/');
     expect(pageLink('https://homemade.co/')).toBe('https://homemade.co/');
     expect(pageLink('https://thelocal.se/')).toBe('https://thelocal.se/');
+  });
+});
+
+describe('the key that says two links are one recipe', () => {
+  const keyOf = (raw: string): string => pageLinkKey(pageLink(raw) ?? '');
+
+  it.each([
+    'https://drizzleanddip.com/bobotie',
+    'HTTPS://WWW.Drizzleanddip.com/bobotie/',
+    'https://www.drizzleanddip.com/bobotie#method',
+    'https://drizzleanddip.com/bobotie?utm_source=ig&utm_medium=social',
+    'https://drizzleanddip.com/bobotie?fbclid=abc&gclid=def&igshid=ghi&mc_cid=1&mc_eid=2',
+    'https://drizzleanddip.com/bobotie///?UTM_Campaign=x',
+  ])('reads %s as the same page', (raw) => {
+    expect(keyOf(raw)).toBe('https://drizzleanddip.com/bobotie');
+  });
+
+  it('keeps what picks a different page', () => {
+    expect(keyOf('https://example.com/recipe?id=2&utm_source=x')).toBe(
+      'https://example.com/recipe?id=2',
+    );
+    expect(keyOf('https://example.com/')).toBe('https://example.com');
+    expect(keyOf('http://example.com/a')).not.toBe(keyOf('https://example.com/a'));
+    expect(keyOf('https://recipes.example.com/a')).not.toBe(keyOf('https://example.com/a'));
+    expect(keyOf('https://example.com/A')).not.toBe(keyOf('https://example.com/a'));
   });
 });

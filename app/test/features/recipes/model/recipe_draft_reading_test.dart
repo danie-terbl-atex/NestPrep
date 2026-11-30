@@ -48,6 +48,14 @@ Map<String, Object?> _reply({Map<String, Object?> recipe = const {}}) => {
 
 void main() {
   group('the reply', () {
+    test('each read is a new recipe, named once for every save of it', () {
+      final first = RecipeDraftReading.fromWire(_reply()).draft!;
+      final second = RecipeDraftReading.fromWire(_reply()).draft!;
+      expect(first.recipeId, matches(RegExp(r'^own-[0-9a-f]{20}$')));
+      expect(second.recipeId, isNot(first.recipeId));
+      expect(first.withPhotos(const []).recipeId, first.recipeId);
+    });
+
     test('reads into a draft', () {
       final reading = RecipeDraftReading.fromWire(_reply());
       final draft = reading.draft!;

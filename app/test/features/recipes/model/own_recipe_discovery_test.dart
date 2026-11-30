@@ -35,6 +35,31 @@ void main() {
     expect(shelves.first.recipes, [own]);
   });
 
+  test('the ours shelf shows ten but counts them all, and the catalogue '
+      'keeps every one in name order', () {
+    final family = [
+      for (var number = 15; number >= 1; number--)
+        RecipeFixtures.own(
+          id: 'own-${'$number'.padLeft(20, '0')}',
+          name: 'Family dish ${'$number'.padLeft(2, '0')}',
+        ),
+    ];
+    final catalogue = RecipeCatalogue.merged(RecipeFixtures.catalogue, family);
+    final ours = RecipeDiscovery.of(
+      catalogue,
+      filter: const RecipeFilter(),
+      today: today,
+    ).shelves.first;
+
+    expect(ours.kind, RecipeShelfKind.ours);
+    expect(ours.recipes, hasLength(RecipeShelf.limit));
+    expect(ours.total, 15);
+    expect(catalogue.own, hasLength(15));
+    expect(catalogue.own.first.name, 'Family dish 01');
+    expect(catalogue.own.last.name, 'Family dish 15');
+    expect(RecipeCatalogue(RecipeFixtures.catalogue).own, isEmpty);
+  });
+
   test('no own recipes, no shelf', () {
     final catalogue = RecipeCatalogue(RecipeFixtures.catalogue);
     final shelves = RecipeDiscovery.of(

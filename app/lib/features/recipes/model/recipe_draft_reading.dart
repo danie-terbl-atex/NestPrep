@@ -1,4 +1,5 @@
 import '../../../shared/failure/app_failure.dart';
+import 'own_recipe_ids.dart';
 import 'recipe_context.dart';
 import 'recipe_course.dart';
 import 'recipe_document.dart';
@@ -36,6 +37,7 @@ final class RecipeDraftReading {
       callsLeft: callsLeft.toInt(),
       dish: _dish(data['photo']),
       draft: RecipeDraft(
+        recipeId: OwnRecipeIds.newRecipeId(),
         name: name,
         summary: _text(recipe['summary']) ?? '',
         notes: _text(recipe['notes']),

@@ -65,6 +65,27 @@ void main() {
     );
   });
 
+  test('the trail interpolates only opaque random ids and codes', () {
+    const allowed = {
+      'trail',
+      'recipeId',
+      'attemptId',
+      'recipe.origin.name',
+      'error.code',
+    };
+    final calls = [...callsTo('AppLog.step'), ...callsTo('AppLog.unexpected')];
+    expect(calls, isNotEmpty);
+    final offences = [
+      for (final call in calls)
+        for (final match in RegExp(
+          r'\$\{([^}]+)\}|\$(\w+)',
+        ).allMatches(call.argument))
+          if (!allowed.contains(match.group(1) ?? match.group(2)))
+            '${call.where}  ${match.group(0)}',
+    ];
+    expect(offences, isEmpty, reason: 'ENG-22: no household or member ids');
+  });
+
   test('the logger itself never puts the error into the message', () {
     final source = File('lib/shared/log/app_log.dart').readAsStringSync();
     final message = RegExp(r"developer\.log\(\s*'([^']*)'").firstMatch(source);

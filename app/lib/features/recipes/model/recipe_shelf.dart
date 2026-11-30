@@ -45,7 +45,11 @@ enum RecipeShelfKind {
 /// One shelf with what is on it, at most [RecipeShelf.limit].
 @immutable
 final class RecipeShelf {
-  const RecipeShelf({required this.kind, required this.recipes});
+  const RecipeShelf({
+    required this.kind,
+    required this.recipes,
+    required this.total,
+  });
 
   /// Enough to scroll through, few enough that the grid below is still the
   /// place to browse everything.
@@ -53,4 +57,5 @@ final class RecipeShelf {
 
   final RecipeShelfKind kind;
   final List<Recipe> recipes;
+  final int total;
 }

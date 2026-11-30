@@ -162,6 +162,7 @@ abstract final class OwnRecipeCopy {
       'A photo didn’t finish uploading. Please try saving again.',
     OwnRecipeProblem.sourceLinkNotPublic =>
       'That link isn’t a public web page, so it can’t be kept with the recipe.',
+    OwnRecipeProblem.alreadySaved => 'This recipe is already in Our recipes.',
     OwnRecipeProblem.documentPageUnreadable ||
     OwnRecipeProblem.documentUnreadable =>
       'NestPrep can’t read that PDF. It may be locked with a password or '

@@ -11,17 +11,41 @@ import 'recipe_card.dart';
 /// built whole; the row is as tall as its tallest card, which keeps a name
 /// at 200% text from being clipped (`FE-14`).
 class RecipeShelfRow extends StatelessWidget {
-  const RecipeShelfRow({required this.shelf, required this.onOpen, super.key});
+  const RecipeShelfRow({
+    required this.shelf,
+    required this.onOpen,
+    this.onSeeAll,
+    super.key,
+  });
 
   final RecipeShelf shelf;
   final RecipeOpened onOpen;
+  final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
+    final seeAll = onSeeAll;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        NestSectionHeader(title: RecipeCopy.shelf(shelf.kind)),
+        Row(
+          children: [
+            Expanded(
+              child: NestSectionHeader(title: RecipeCopy.shelf(shelf.kind)),
+            ),
+            if (seeAll != null)
+              Flexible(
+                child: NestButton(
+                  label: RecipeCopy.seeAll(shelf.total),
+                  icon: LucideIcons.arrowRight,
+                  onPressed: seeAll,
+                  variant: NestButtonVariant.ghost,
+                  size: NestButtonSize.small,
+                  isExpanded: false,
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: NestSpace.md),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,

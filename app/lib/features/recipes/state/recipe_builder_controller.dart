@@ -35,7 +35,7 @@ final class RecipeBuilderController extends ChangeNotifier
     Recipe? editing,
     RecipeDraft? draft,
   }) : _meals = mealRepository,
-       recipeId = editing?.id ?? OwnRecipeIds.newRecipeId(),
+       recipeId = editing?.id ?? draft?.recipeId ?? OwnRecipeIds.newRecipeId(),
        isEditing = editing != null,
        isCutShort = draft != null && RecipeForm.cutsShort(draft),
        candidateImageUrls = draft?.candidateImageUrls ?? const [],
@@ -161,6 +161,13 @@ final class RecipeBuilderController extends ChangeNotifier
 
   void holdSaveFor(Future<void> arrival) => _arriving = arrival;
 
+  /// The recipe the household already had, when Save found this one there.
+  String? get alreadySavedAs => switch (actionFailure) {
+    OwnRecipeFailure(problem: OwnRecipeProblem.alreadySaved, :final recipeId) =>
+      recipeId,
+    _ => null,
+  };
+
   Future<bool> save() async {
     if (_isSaving) return false;
     _hasTriedToSave = true;
@@ -201,6 +208,8 @@ final class RecipeBuilderController extends ChangeNotifier
     } on UnavailableFailure {
       // The call may have landed with no answer reaching the phone, so its
       // photos stay: Storage is create-only, and a retry skips them.
+      rethrow;
+    } on UnknownFailure {
       rethrow;
     } on AppFailure {
       await _removeWhatThisSessionStored();

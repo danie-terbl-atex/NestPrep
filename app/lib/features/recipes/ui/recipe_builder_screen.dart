@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../design/nest_kit.dart';
 import '../../../shared/copy/app_copy.dart';
+import '../../../shared/failure/app_failure.dart';
 import '../../../shared/links/external_link_opener.dart';
 import '../../home_care/ui/form_section.dart';
 import '../model/own_recipe_limits.dart';
@@ -17,9 +18,16 @@ import 'recipe_builder_photos.dart';
 import 'recipe_builder_steps.dart';
 
 class RecipeBuilderScreen extends StatelessWidget {
-  const RecipeBuilderScreen({required this.onDone, super.key});
+  const RecipeBuilderScreen({
+    required this.onDone,
+    this.onSaved,
+    this.onOpenSaved,
+    super.key,
+  });
 
   final VoidCallback onDone;
+  final VoidCallback? onSaved;
+  final ValueChanged<String>? onOpenSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +181,19 @@ class RecipeBuilderScreen extends StatelessWidget {
   Future<void> _save(BuildContext context) async {
     final controller = context.read<RecipeBuilderController>();
     final messenger = ScaffoldMessenger.of(context);
-    if (!await controller.save() || !context.mounted) return;
+    final isSaved = await controller.save();
+    if (!context.mounted) return;
+    if (!isSaved) {
+      if (controller.alreadySavedAs case final recipeId?) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(OwnRecipeCopy.problem(OwnRecipeProblem.alreadySaved)),
+          ),
+        );
+        onOpenSaved?.call(recipeId);
+      }
+      return;
+    }
     messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -183,7 +203,7 @@ class RecipeBuilderScreen extends StatelessWidget {
         ),
       ),
     );
-    onDone();
+    (onSaved ?? onDone)();
   }
 
   Future<void> _leave(BuildContext context) async {

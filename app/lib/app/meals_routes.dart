@@ -19,9 +19,11 @@ import '../features/recipes/data/recipe_photo_source.dart';
 import '../features/recipes/data/recipe_repository.dart';
 import '../features/recipes/model/family_size.dart';
 import '../features/recipes/model/recipe.dart';
+import '../features/recipes/model/recipe_shelf.dart';
 import '../features/recipes/state/own_recipe_deleter.dart';
 import '../features/recipes/state/recipe_catalogue_controller.dart';
 import '../features/recipes/state/recipe_page_controller.dart';
+import '../features/recipes/ui/our_recipes_screen.dart';
 import '../features/recipes/ui/own_recipes_entry.dart';
 import '../features/recipes/ui/recipe_picker_screen.dart';
 import '../features/recipes/ui/recipe_screen.dart';
@@ -102,17 +104,9 @@ ShellRoute mealsRoutes() => ShellRoute(
             onPickRecipe: (slot, day) => context.push<Recipe>(
               MealsRoute.pickPathFor(householdId, slot: slot, day: day),
             ),
-            recipesEntry: OwnRecipesEntry(
-              onOpenBuilder: (draft) => context.push(
-                MealsRoute.newRecipePathFor(householdId),
-                extra: draft,
-              ),
-              onImport: (way) => context.push(
-                MealsRoute.importRecipePathFor(householdId, way),
-              ),
-              onImportPdf: () =>
-                  context.push(MealsRoute.importPdfPathFor(householdId)),
-            ),
+            onSeeOurRecipes: () =>
+                context.push(MealsRoute.ourRecipesPathFor(householdId)),
+            recipesEntry: _ownRecipesEntry(context, householdId),
           ),
         );
       },
@@ -142,6 +136,24 @@ ShellRoute mealsRoutes() => ShellRoute(
                 : context.go(
                     MealsRoute.pathFor(householdId, view: MealsView.week),
                   ),
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: MealsRoute.ourRecipesPath,
+      builder: (context, state) {
+        final householdId = HouseholdRoute.idFrom(state);
+        return PremiumArea(
+          feature: PremiumFeature.recipes,
+          title: RecipeCopy.shelf(RecipeShelfKind.ours),
+          child: OurRecipesScreen(
+            onOpen: (recipe, heroTag) => context.push(
+              MealsRoute.recipePathFor(householdId, recipe.id),
+              extra: heroTag,
+            ),
+            onBack: () => _leaveRecipe(context, householdId),
+            addEntry: _ownRecipesEntry(context, householdId),
           ),
         );
       },
@@ -222,6 +234,15 @@ ShellRoute mealsRoutes() => ShellRoute(
     ),
   ],
 );
+
+OwnRecipesEntry _ownRecipesEntry(BuildContext context, String householdId) =>
+    OwnRecipesEntry(
+      onOpenBuilder: (draft) =>
+          context.push(MealsRoute.newRecipePathFor(householdId), extra: draft),
+      onImport: (way) =>
+          context.push(MealsRoute.importRecipePathFor(householdId, way)),
+      onImportPdf: () => context.push(MealsRoute.importPdfPathFor(householdId)),
+    );
 
 void _leaveRecipe(BuildContext context, String householdId) => context.canPop()
     ? context.pop()

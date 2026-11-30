@@ -15,6 +15,7 @@ abstract final class MealsRoute {
   static const recipesSegment = 'recipes';
   static const recipeParameter = 'recipeId';
   static const pickSegment = 'pick';
+  static const ourRecipesSegment = 'our-recipes';
   static const newSegment = 'new';
   static const editSegment = 'edit';
   static const importSegment = 'import';
@@ -26,6 +27,7 @@ abstract final class MealsRoute {
   static final path = '${HouseholdRoute.path}/${HouseholdTab.meals.segment}';
   static final recipePath = '$path/$recipesSegment/:$recipeParameter';
   static final pickPath = '$path/$pickSegment';
+  static final ourRecipesPath = '$path/$ourRecipesSegment';
   static final newRecipePath = '$path/$recipesSegment/$newSegment';
   static final editRecipePath = '$recipePath/$editSegment';
   static final importRecipePath = '$path/$recipesSegment/$importSegment';
@@ -40,6 +42,10 @@ abstract final class MealsRoute {
   static String recipePathFor(String householdId, String recipeId) =>
       '${HouseholdRoute.pathFor(householdId, HouseholdTab.meals)}'
       '/$recipesSegment/${Uri.encodeComponent(recipeId)}';
+
+  static String ourRecipesPathFor(String householdId) =>
+      '${HouseholdRoute.pathFor(householdId, HouseholdTab.meals)}'
+      '/$ourRecipesSegment';
 
   static String newRecipePathFor(String householdId) =>
       '${HouseholdRoute.pathFor(householdId, HouseholdTab.meals)}'

@@ -14,6 +14,8 @@ const PRIVATE_SUFFIXES = [
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
+const TRACKING_PARAMS = new Set(['fbclid', 'gclid', 'igshid', 'mc_cid', 'mc_eid']);
+
 export function pageLink(raw: string): string | null {
   if (!URL.canParse(raw)) return null;
   const url = new URL(raw);
@@ -21,6 +23,19 @@ export function pageLink(raw: string): string | null {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
   if (url.username !== '' || url.password !== '' || url.port !== '') return null;
   return isPublicHost(url.hostname) ? url.href : null;
+}
+
+export function pageLinkKey(link: string): string {
+  const url = new URL(link);
+  const kept = [...url.searchParams].filter(([name]) => !isTrackingParam(name.toLowerCase()));
+  const host = url.hostname.replace(/^www\./, '');
+  const path = url.pathname.replace(/\/+$/, '');
+  const query = kept.length === 0 ? '' : `?${new URLSearchParams(kept).toString()}`;
+  return `${url.protocol}//${host}${path}${query}`;
+}
+
+function isTrackingParam(name: string): boolean {
+  return name.startsWith('utm_') || TRACKING_PARAMS.has(name);
 }
 
 // A frame sits on the family's home network, and a phone fetches what a stranger's page may link: routers, NAS boxes and other LAN pages stay out.

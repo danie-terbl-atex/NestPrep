@@ -78,10 +78,12 @@ List<GoRoute> ownRecipeRoutes() => [
                 MealsRoute.newRecipePathFor(householdId),
                 extra: draft,
               ),
-              onFinish: (draft) => context.push(
-                MealsRoute.newRecipePathFor(householdId),
-                extra: draft,
-              ),
+              onFinish: (draft) async =>
+                  await context.push<bool>(
+                    MealsRoute.newRecipePathFor(householdId),
+                    extra: draft,
+                  ) ??
+                  false,
               onSeeRecipes: () => context.go(MealsRoute.pathFor(householdId)),
             ),
           ),
@@ -168,8 +170,9 @@ List<GoRoute> ownRecipeRoutes() => [
   ),
 ];
 
-void _leave(BuildContext context, String householdId) => context.canPop()
-    ? context.pop()
+void _leave(BuildContext context, String householdId, {bool saved = false}) =>
+    context.canPop()
+    ? context.pop(saved)
     : context.go(MealsRoute.pathFor(householdId));
 
 class _OwnRecipeBuilder extends StatelessWidget {
@@ -188,7 +191,13 @@ class _OwnRecipeBuilder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final view = context.read<HouseholdView>();
-    final screen = RecipeBuilderScreen(onDone: onDone);
+    final screen = RecipeBuilderScreen(
+      onDone: onDone,
+      onSaved: () => _leave(context, householdId, saved: true),
+      onOpenSaved: (recipeId) => context.pushReplacement(
+        MealsRoute.recipePathFor(householdId, recipeId),
+      ),
+    );
     final imageUrls = draft?.candidateImageUrls ?? const <String>[];
     return ChangeNotifierProvider(
       create: (context) => RecipeBuilderController(

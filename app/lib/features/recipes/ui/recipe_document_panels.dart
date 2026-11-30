@@ -211,7 +211,7 @@ class RecipeDocumentImportPanel extends StatelessWidget {
     super.key,
   });
 
-  final ValueChanged<RecipeDraft> onFinish;
+  final Future<bool> Function(RecipeDraft draft) onFinish;
   final VoidCallback onSeeRecipes;
 
   @override
@@ -245,7 +245,9 @@ class RecipeDocumentImportPanel extends StatelessWidget {
           _ImportRow(
             at: at,
             row: rows[at],
-            onFinish: onFinish,
+            onFinish: (draft) async {
+              if (await onFinish(draft)) controller.finished(at);
+            },
             onRetry: () => controller.retry(at),
           ),
         if (!isImporting && controller.savedCount > 0) ...[

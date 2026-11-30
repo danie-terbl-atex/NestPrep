@@ -161,16 +161,19 @@ void main() {
       expect(controller.isDirty, isTrue);
     });
 
-    test('a retry keeps the same id and uploads afresh', () async {
-      final controller = await withOnePhoto();
-      recipes.failWith = const UnknownFailure('refused');
-      expect(await controller.save(), isFalse);
-      recipes.failWith = null;
-      expect(await controller.save(), isTrue);
-      expect(recipes.saves, hasLength(2));
-      expect(recipes.saves[0].recipeId, recipes.saves[1].recipeId);
-      expect(store.stored, hasLength(2));
-    });
+    test(
+      'a retry after a refusal keeps the same id and uploads afresh',
+      () async {
+        final controller = await withOnePhoto();
+        recipes.failWith = const PermissionDeniedFailure();
+        expect(await controller.save(), isFalse);
+        recipes.failWith = null;
+        expect(await controller.save(), isTrue);
+        expect(recipes.saves, hasLength(2));
+        expect(recipes.saves[0].recipeId, recipes.saves[1].recipeId);
+        expect(store.stored, hasLength(2));
+      },
+    );
 
     test('no answer leaves the photos, because the call may have landed; the '
         'retry skips them', () async {
@@ -191,7 +194,7 @@ void main() {
 
     test('a tidy-up that failed is not re-uploaded on the retry', () async {
       final controller = await withOnePhoto();
-      recipes.failWith = const UnknownFailure('refused');
+      recipes.failWith = const PermissionDeniedFailure();
       store.failRemoveWith = const UnavailableFailure();
       expect(await controller.save(), isFalse);
       expect(store.stored, hasLength(2));
@@ -199,6 +202,37 @@ void main() {
       recipes.failWith = null;
       store.failRemoveWith = null;
       expect(await controller.save(), isTrue);
+    });
+
+    test('an answer the phone can\'t read keeps the photos too', () async {
+      final controller = await withOnePhoto();
+      recipes.failWith = UnknownFailure(StateError('connection lost'));
+      expect(await controller.save(), isFalse);
+      expect(store.removed, isEmpty);
+
+      recipes.failWith = null;
+      expect(await controller.save(), isTrue);
+      expect(store.uploaded, hasLength(2));
+    });
+
+    test('a recipe the household already has names it, and this copy\'s '
+        'photos go', () async {
+      final controller = await withOnePhoto();
+      recipes.failWith = const OwnRecipeFailure(
+        OwnRecipeProblem.alreadySaved,
+        recipeId: 'own-ffffffffffffffffffff',
+      );
+      expect(await controller.save(), isFalse);
+      expect(controller.alreadySavedAs, 'own-ffffffffffffffffffff');
+      expect(store.removed, unorderedEquals(store.uploaded));
+    });
+
+    test('a draft\'s id is the recipe\'s, so a builder opened again on it '
+        'saves the same recipe', () {
+      const draft = RecipeDraft(recipeId: 'own-0123456789abcdef0123');
+      expect(builder(draft: draft).recipeId, draft.recipeId);
+      expect(builder(draft: draft).recipeId, draft.recipeId);
+      expect(builder().recipeId, isNot(draft.recipeId));
     });
 
     test('a failed upload tidies up the half it stored', () async {

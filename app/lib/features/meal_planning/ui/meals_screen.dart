@@ -41,6 +41,7 @@ class MealsScreen extends StatelessWidget {
     required this.onSelectTab,
     required this.onOpenRecipe,
     required this.onPickRecipe,
+    this.onSeeOurRecipes,
     this.recipesEntry,
     super.key,
   });
@@ -55,6 +56,7 @@ class MealsScreen extends StatelessWidget {
   final void Function(String recipeId, {String? heroTag}) onOpenRecipe;
 
   final RecipePicker onPickRecipe;
+  final VoidCallback? onSeeOurRecipes;
   final Widget? recipesEntry;
 
   @override
@@ -139,6 +141,7 @@ class MealsScreen extends StatelessWidget {
                 ? RecipeDiscoveryView(
                     onOpen: (recipe, heroTag) =>
                         onOpenRecipe(recipe.id, heroTag: heroTag),
+                    onSeeOurs: onSeeOurRecipes,
                   )
                 : isChecking
                 ? const NestLoadingView()

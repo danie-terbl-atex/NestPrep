@@ -13,6 +13,7 @@ import 'recipe_photo_cuts.dart';
 @immutable
 final class RecipeDraft {
   const RecipeDraft({
+    this.recipeId,
     this.name = '',
     this.summary = '',
     this.notes,
@@ -30,6 +31,8 @@ final class RecipeDraft {
     this.cutShort = false,
   });
 
+  /// Every builder or importer that saves this draft saves the same recipe.
+  final String? recipeId;
   final String name;
   final String summary;
   final String? notes;
@@ -56,6 +59,7 @@ final class RecipeDraft {
     String? sourceName,
     List<RecipePhotoCuts>? photos,
   }) => RecipeDraft(
+    recipeId: recipeId,
     name: name,
     summary: summary,
     notes: notes,

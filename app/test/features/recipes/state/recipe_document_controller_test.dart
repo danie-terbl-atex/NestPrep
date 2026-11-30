@@ -262,6 +262,88 @@ void main() {
     },
   );
 
+  group('a recipe is saved once, however its save ends', () {
+    const photo = DocumentPhoto(
+      page: 3,
+      box: DocumentPhotoBox(top: 0, left: 0, bottom: 1000, right: 1000),
+    );
+    const recipeId = 'own-0123456789abcdef0123';
+
+    Future<void> importFocaccia({
+      List<String> steps = const ['Bake it.'],
+    }) async {
+      reader.scanAnswer = const RecipeDocumentScan(
+        recipes: [_focaccia, _pizza],
+        callsLeft: 90,
+      );
+      reader.draftAnswers['Focaccia'] = _reading(
+        RecipeDraft(
+          recipeId: recipeId,
+          name: 'Focaccia',
+          placement: const {RecipeContext.dinner: RecipeCourse.side},
+          ingredients: const [
+            RecipeIngredient(name: 'Flour', quantity: 400, unit: 'g'),
+          ],
+          steps: steps,
+          origin: RecipeOrigin.document,
+          sourceName: 'Dough it easy',
+        ),
+        photo: photo,
+      );
+      await controller.pick();
+      controller.toggle(1);
+      await controller.importChosen();
+    }
+
+    test('a save with no answer is tried again as the same recipe, without '
+        'reading it or uploading its photos twice', () async {
+      recipes.failWith = const UnavailableFailure();
+      await importFocaccia();
+      expect(controller.rows.single.state, DocumentImportState.failed);
+
+      recipes.failWith = null;
+      await controller.retry(0);
+      expect(controller.rows.single.state, DocumentImportState.saved);
+      expect(reader.drafted, hasLength(1));
+      expect(recipes.saves.map((save) => save.recipeId), [recipeId, recipeId]);
+      expect(photos.uploaded, hasLength(2));
+      expect(photos.removed, isEmpty);
+    });
+
+    test('an answer the phone can\'t read keeps the photos, since the save '
+        'may have landed', () async {
+      recipes.failWith = UnknownFailure(StateError('connection lost'));
+      await importFocaccia();
+      expect(controller.rows.single.state, DocumentImportState.failed);
+      expect(photos.removed, isEmpty);
+    });
+
+    test('a recipe the household already has counts as saved, and only the '
+        'photos uploaded for this copy go', () async {
+      recipes.failWith = const OwnRecipeFailure(
+        OwnRecipeProblem.alreadySaved,
+        recipeId: 'own-ffffffffffffffffffff',
+      );
+      await importFocaccia();
+      expect(controller.rows.single.state, DocumentImportState.saved);
+      expect(photos.removed, unorderedEquals(photos.uploaded));
+      expect(photos.removed, everyElement(contains(recipeId)));
+    });
+
+    test(
+      'a recipe finished in the builder is no longer offered to finish',
+      () async {
+        await importFocaccia(steps: const []);
+        expect(controller.rows.single.state, DocumentImportState.unfinished);
+        expect(controller.rows.single.draft?.recipeId, recipeId);
+
+        controller.finished(0);
+        expect(controller.rows.single.state, DocumentImportState.saved);
+        expect(controller.savedCount, 1);
+      },
+    );
+  });
+
   test('never picks more than the month’s reads left', () async {
     reader.scanAnswer = const RecipeDocumentScan(
       recipes: [_focaccia, _pizza],
