@@ -1,3 +1,15 @@
+# 1.0.0+28: Android to Play with no shops, iOS to TestFlight with every shop and nothing sold
+
+Daniel 2026-11-30: deploy the recipe fixes, an Android store build with every grocer off and purchases on, and an iOS build for TestFlight review only, every grocer on and no subscriptions.
+
+- [x] Deployed `saveHouseholdRecipe`, `deleteHouseholdRecipe` (recipes ADR-0012); lint, build, unit 3437/3437
+- [x] `93bd7981`: every shop `onAndroid: off`, iOS stays `always`; 1.0.0+28
+- [x] `tools/shorebird.sh release android`: Release 1.0.0+28, defines `NESTPREP_MAPS=on` only (sells); upload-key signed, no sign-in shortcut; `~/Documents/NullState/nestprep-store-review/nestprep-1.0.0-28.aab`
+- [x] `tools/shorebird.sh release ios-testflight`: Release 1.0.0+28 with `NESTPREP_TESTFLIGHT=on` (sells nothing). First run refused "kernels from more than one IPA build" again; moved `.dart_tool/flutter_build` aside and the retry published
+- [x] Uploaded via `xcodebuild -exportArchive` (destination upload, team UY92F2EKT8): Upload succeeded
+- [ ] Daniel: upload the .aab to Play; add iOS build 28 to the external TestFlight group and submit it for beta review. Never send it to App Review
+- Patches: `tools/shorebird.sh patch android 1.0.0+28`, `tools/shorebird.sh patch ios-testflight 1.0.0+28`
+
 # iOS 1.0.0+27 for external TestFlight: everything on, nothing sold (subscriptions ADR-0014)
 
 Daniel 2026-11-23: a tester build for frame buyers with every new feature, no subscriptions for sale.
