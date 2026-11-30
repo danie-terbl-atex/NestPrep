@@ -220,9 +220,9 @@ so the on-screen copy cannot tell you the backend was unreachable.
   (cart push, linking, frame search) follow `addToCheckers` / `addToPnp` / `addToWoolworths`, so to
   stop the server reaching a shop, switch that flag off. That also cuts the testers' builds, and it
   is the only cloud lever left over a shop held `always`.
-- **Android has every shop `off` from the 1.0.0+28 store build** (2026-11-30, for Play review);
-  iOS keeps every shop `always`. Before that, version 1 had every shop `always` on both platforms
-  — Android since patch 1 and iOS since patch 1 to 1.0.0+24 (2026-11-19, shops ADR-0005): Checkers, Pick n Pay and Woolworths show on
+- **Every shop is `always` on both platforms.** The Android 1.0.0+28 store build went to Play review
+  with every shop `off`, and patch 1 to it (2026-11-30) put them back. Before that, version 1 had
+  every shop `always` — Android since patch 1 and iOS since patch 1 to 1.0.0+24 (2026-11-19, shops ADR-0005): Checkers, Pick n Pay and Woolworths show on
   every phone on that release, whatever `checkersShop` / `pnpShop` / `woolworthsShop` say (still
   false in production, which keeps them hidden in 0.9.0 (15) and (16)). 1.0.0+22 was not patched.
   The suite runs with every shop on `cloud` (`test/flutter_test_config.dart`), whatever the source
