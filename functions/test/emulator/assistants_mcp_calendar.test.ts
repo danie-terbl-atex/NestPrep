@@ -768,6 +768,11 @@ describe('delete_event', () => {
       'delete_event',
       'update_grocery_item',
       'remove_grocery_items',
+      'update_cleaning_job',
+      'delete_cleaning_job',
+      'save_cleaning_routine',
+      'delete_cleaning_routine',
+      'set_nanny_checklist',
     ]);
   });
 });

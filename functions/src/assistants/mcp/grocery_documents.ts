@@ -1,7 +1,8 @@
 import type { CollectionReference, Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
-import { normalisedName } from '../../home_care/restock_decision';
+import { RUNNING_LOW } from '../../home_care/add_low_stock_to_groceries';
+import { groceryLineId, normalisedName } from '../../home_care/restock_decision';
 import { HOUSEHOLDS } from '../../household/documents';
 import type { AssistantMember } from '../assistant_access';
 import { ASSISTANT_VIAS } from '../principal';
@@ -41,6 +42,8 @@ export const storedGroceryItem = z.object({
   addedBy: z.string(),
   boughtBy: z.string().nullable().optional(),
   sourceKey: z.string().nullable().optional(),
+  sourceNote: z.string().nullable().optional().catch(undefined),
+  productMatch: z.unknown().optional(),
   addedVia: z.enum(ASSISTANT_VIAS).optional().catch(undefined),
 });
 export type StoredGroceryItem = z.infer<typeof storedGroceryItem>;
@@ -101,5 +104,58 @@ export function toToolItem(id: string, item: StoredGroceryItem): ToolGroceryItem
     added_by: item.addedBy,
     added_via: item.addedVia ?? null,
     from_plans: isPlanned(item),
+  };
+}
+
+/**
+ * Where a planned item came from, in three words a model can act on
+ * (assistants ADR-0007; groceries ADR-0002, ADR-0004): `lunch` when only the
+ * lunch boxes asked for it, `pantry` when only home care's stock tracker did
+ * ("Running low"), `plan` for the meal plan or a mix. Read from the sentence
+ * the app stored (`GroceryPlanCopy.reasons`: "For 5 lunches + Tuesday dinner
+ * · Running low"), because nothing else on the item says; null for an item
+ * somebody typed or made their own.
+ */
+export const GROCERY_SOURCES = ['lunch', 'pantry', 'plan'] as const;
+export type GrocerySource = (typeof GROCERY_SOURCES)[number];
+
+const MEAL_REASON =
+  /^((Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (breakfast|lunch|dinner)|\d+ more meals)$/;
+
+export function grocerySourceOf(id: string, item: StoredGroceryItem): GrocerySource | null {
+  if (!isPlanned(item)) return null;
+  const note = item.sourceNote ?? '';
+  const plans = note.startsWith('For ') ? (note.slice(4).split(' · ')[0] ?? '') : '';
+  if (plans === '') {
+    return id.startsWith(groceryLineId('')) || note.includes(RUNNING_LOW) ? 'pantry' : 'plan';
+  }
+  return plans.split(' + ').some((reason) => MEAL_REASON.test(reason)) ? 'plan' : 'lunch';
+}
+
+/** An item as `get_grocery_list` answers with it: the v1 item and where it came from. */
+export const toolGroceryListItem = toolGroceryItem.extend({
+  source_note: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Why NestPrep put it on the list, as the app shows it: "Running low".'),
+  source: z
+    .enum(GROCERY_SOURCES)
+    .nullable()
+    .optional()
+    .describe('lunch boxes, pantry (running low) or the meal plan; null when somebody typed it.'),
+  has_product_match: z
+    .boolean()
+    .optional()
+    .describe('Whether a member has picked a shop product for it in the app.'),
+});
+export type ToolGroceryListItem = z.infer<typeof toolGroceryListItem>;
+
+export function toToolListItem(id: string, item: StoredGroceryItem): ToolGroceryListItem {
+  return {
+    ...toToolItem(id, item),
+    source_note: isPlanned(item) ? (item.sourceNote ?? null) : null,
+    source: grocerySourceOf(id, item),
+    has_product_match: item.productMatch !== undefined && item.productMatch !== null,
   };
 }

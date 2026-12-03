@@ -203,6 +203,9 @@ describe('get_grocery_list', () => {
         added_by: PAT.member,
         added_via: null,
         from_plans: false,
+        source_note: null,
+        source: null,
+        has_product_match: false,
       },
     ]);
     const all = await getGroceryList.run(adminDb(), sam, { include_bought: true }, NOW);
