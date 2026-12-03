@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { jobWindow } from '../../../src/assistants/mcp/tools/home_care/cleaning_jobs';
 import {
   cadenceRule,
   ticksAfter,
@@ -8,12 +9,14 @@ import {
   homeCareLevelOf,
   stepsAfter,
 } from '../../../src/assistants/mcp/tools/home_care/home_care_checks';
+import { unboughtLineNamed } from '../../../src/assistants/mcp/tools/home_care/home_products';
 import type { HouseholdDocument } from '../../../src/household/documents';
 
 /**
  * The home-care tools' pure decisions (assistants ADR-0007; home-care
- * ADR-0001, ADR-0004, household ADR-0003): the ids new steps get, who may be
- * given a job, the rhythm a new routine starts with, and what a tick leaves.
+ * ADR-0001, ADR-0004, ADR-0005, household ADR-0003): the ids new steps get,
+ * who may be given a job, the rhythm a new routine starts with, what a tick
+ * leaves, the window a job list covers, and when a stock mark adds a line.
  */
 
 describe('stepsAfter', () => {
@@ -128,5 +131,57 @@ describe('ticksAfter', () => {
 
   it('drops a stale tick for an item the routine no longer has', () => {
     expect(ticksAfter(items, ['gone', 'i2'], ['i1'], true)).toEqual(['i1', 'i2']);
+  });
+});
+
+describe('jobWindow', () => {
+  const today = '2026-10-29';
+
+  it('with no ends, two weeks behind today to a month ahead', () => {
+    expect(jobWindow(today, undefined, undefined)).toEqual({
+      from: '2026-10-15',
+      to: '2026-11-28',
+    });
+  });
+
+  it('a to alone takes its from from it, even a to before today', () => {
+    expect(jobWindow(today, undefined, '2026-10-01')).toEqual({
+      from: '2026-08-18',
+      to: '2026-10-01',
+    });
+  });
+
+  it('a from alone takes its to from it, and both given are kept', () => {
+    expect(jobWindow(today, '2026-12-01', undefined)).toEqual({
+      from: '2026-12-01',
+      to: '2027-01-14',
+    });
+    expect(jobWindow(today, '2026-10-01', '2026-10-02')).toEqual({
+      from: '2026-10-01',
+      to: '2026-10-02',
+    });
+  });
+});
+
+describe('unboughtLineNamed', () => {
+  it("matches an unbought line by the grocery list's normalised name", () => {
+    expect(unboughtLineNamed([{ name: '  blue   SPRAY', boughtBy: null }], 'Blue spray')).toBe(
+      true,
+    );
+    expect(unboughtLineNamed([{ name: 'Blue spray' }], 'Blue spray')).toBe(true);
+  });
+
+  it('a bought line, another name, or a line with no name does not count', () => {
+    expect(
+      unboughtLineNamed(
+        [
+          { name: 'Blue spray', boughtBy: 'm-pat' },
+          { name: 'Jik', boughtBy: null },
+          { name: 7, boughtBy: null },
+        ],
+        'Blue spray',
+      ),
+    ).toBe(false);
+    expect(unboughtLineNamed([], 'Blue spray')).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
-import { Timestamp, type DocumentReference } from 'firebase-admin/firestore';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Timestamp, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
 import { CHECKLIST_KEYS } from '../../src/assistants/mcp/tools/nanny/nanny_documents';
@@ -11,6 +11,7 @@ import {
   HOUSEHOLD,
   NOMSA,
   NOW,
+  PAT,
   SAM,
   THANDI,
   acceptingOnly,
@@ -56,10 +57,30 @@ async function activity(): Promise<{ tool: string; kind: string; id: string }[]>
   });
 }
 
+type GetAllSpy = MockInstance<Firestore['getAll']>;
+
+function spyOnGetAll(): GetAllSpy {
+  return vi.spyOn(adminDb(), 'getAll');
+}
+
+/** The read options each `getAll` of [collection]'s documents was given. */
+function getAllOptionsFor(spy: GetAllSpy, collection: string): unknown[] {
+  return spy.mock.calls
+    .filter((call) => {
+      const first = call[0];
+      return first !== undefined && 'parent' in first && first.parent.id === collection;
+    })
+    .map((call) => call.at(-1));
+}
+
 beforeEach(async () => {
   await clearFirestore();
   await givenOakStreetHomeCare();
   await givenOakStreetNannyHub();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('get_nanny_setup', () => {
@@ -96,7 +117,8 @@ describe('get_nanny_setup', () => {
 describe('get_nanny_shift', () => {
   it("is the open shift: who, since when, and each moment's progress against the checklist now", async () => {
     const answer = await getNannyShift.run(adminDb(), sam, {}, NOW);
-    expect(answer.shift).toMatchObject({
+    expect(answer.shifts).toHaveLength(1);
+    expect(answer.shifts[0]).toMatchObject({
       id: OPEN_SHIFT,
       carer_id: NOMSA.member,
       carer: 'Nomsa',
@@ -106,14 +128,39 @@ describe('get_nanny_shift', () => {
       ended_date: null,
       summary: null,
     });
-    expect(answer.shift?.checklist[0]).toEqual({ moment: 'arrival', ticked: 1, total: 2 });
+    expect(answer.shifts[0]?.checklist[0]).toEqual({ moment: 'arrival', ticked: 1, total: 2 });
     expectNothingOffLimits(answer);
+  });
+
+  it('gives every carer on shift at once, earliest start first', async () => {
+    await household()
+      .collection('nannyShifts')
+      .doc('nanny-shift-second')
+      .set({
+        carerMemberId: PAT.member,
+        startedBy: SAM.member,
+        startedAt: Timestamp.fromDate(new Date('2026-10-29T05:30:00Z')),
+        endedAt: null,
+        endedBy: null,
+        status: 'open',
+        ticks: { 'bedtime:b1': true },
+      });
+    const answer = await getNannyShift.run(adminDb(), sam, {}, NOW);
+    expect(
+      answer.shifts.map((shift) => [shift.id, shift.carer, shift.open, shift.started_time]),
+    ).toEqual([
+      ['nanny-shift-second', 'Pat', true, '07:30'],
+      [OPEN_SHIFT, 'Nomsa', true, '08:15'],
+    ]);
+    expect(answer.shifts[0]?.checklist[3]).toEqual({ moment: 'bedtime', ticked: 1, total: 1 });
   });
 
   it("with nobody on shift, the last one with its summary's counts and never its moments", async () => {
     await household().collection('nannyShifts').doc(OPEN_SHIFT).delete();
+    const spy = spyOnGetAll();
     const answer = await getNannyShift.run(adminDb(), sam, {}, NOW);
-    expect(answer.shift).toMatchObject({
+    expect(answer.shifts).toHaveLength(1);
+    expect(answer.shifts[0]).toMatchObject({
       id: ENDED_SHIFT,
       open: false,
       ended_date: '2026-10-27',
@@ -126,13 +173,16 @@ describe('get_nanny_shift', () => {
       },
     });
     expectNothingOffLimits(answer);
+    expect(getAllOptionsFor(spy, 'nannyShiftSummaries')).toEqual([
+      { fieldMask: ['counts', 'entryCount', 'checklist'] },
+    ]);
   });
 
-  it('is null when there has never been a shift', async () => {
+  it('is empty when there has never been a shift', async () => {
     for (const id of [OPEN_SHIFT, ENDED_SHIFT]) {
       await household().collection('nannyShifts').doc(id).delete();
     }
-    expect(await getNannyShift.run(adminDb(), sam, {}, NOW)).toEqual({ shift: null });
+    expect(await getNannyShift.run(adminDb(), sam, {}, NOW)).toEqual({ shifts: [] });
   });
 });
 
@@ -181,6 +231,49 @@ describe('get_nanny_schedule', () => {
       },
     ]);
     expectNothingOffLimits(answer);
+  });
+
+  it("reads only a pickup person's name", async () => {
+    const spy = spyOnGetAll();
+    await getNannySchedule.run(adminDb(), sam, { from: '2026-10-29', to: '2026-10-29' }, NOW);
+    expect(getAllOptionsFor(spy, 'nannyPickupPeople')).toEqual([{ fieldMask: ['name'] }]);
+  });
+
+  it('a stored person id that cannot name a document leaves that collector unnamed, not the schedule broken', async () => {
+    await household().collection('nannySchoolRuns').doc(`${EMMA}_5`).set({
+      childId: EMMA,
+      weekday: 5,
+      personId: 'people/elsewhere',
+      memberId: null,
+      atMinute: 840,
+      place: null,
+      updatedBy: SAM.member,
+      updatedAt: Timestamp.now(),
+    });
+    const answer = await getNannySchedule.run(
+      adminDb(),
+      sam,
+      { from: '2026-10-29', to: '2026-10-30' },
+      NOW,
+    );
+    expect(
+      answer.pickups.map((pickup) => [pickup.date, pickup.collected_by, pickup.collector]),
+    ).toEqual([
+      ['2026-10-29', 'Gogo', 'pickup_person'],
+      ['2026-10-30', null, 'pickup_person'],
+    ]);
+  });
+
+  it('leaves bookings out while shift-only access is switched off in the app', async () => {
+    await givenTheFlags({ nannyShiftOnly: false });
+    const answer = await getNannySchedule.run(
+      adminDb(),
+      sam,
+      { from: '2026-10-29', to: '2026-11-05' },
+      NOW,
+    );
+    expect(answer.bookings).toEqual([]);
+    expect(answer.pickups).toHaveLength(2);
   });
 
   it('leaves school runs out while pickups are switched off in the app', async () => {

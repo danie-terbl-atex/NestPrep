@@ -223,11 +223,7 @@ function newRecipeDefaults(args: Input): Record<string, unknown> {
   };
 }
 
-function fromScratch(
-  args: Input,
-  householdId: string,
-  recipeId: string,
-): SaveHouseholdRecipeInput {
+function fromScratch(args: Input, householdId: string, recipeId: string): SaveHouseholdRecipeInput {
   const fresh = newRecipeDefaults(args);
   return parsedRecipe({ ...fresh, ...changesOf(args, fresh), householdId, recipeId });
 }

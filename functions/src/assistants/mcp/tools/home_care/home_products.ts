@@ -1,13 +1,14 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentData } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { parsed } from '../../../../frames/frame_documents';
 
-import { STOCK_LEVELS, restockFor } from '../../../../home_care/restock_decision';
+import { STOCK_LEVELS, normalisedName, restockFor } from '../../../../home_care/restock_decision';
 import { readFlag } from '../../../../shared/feature_flags';
 import { requireAccess } from '../../../assistant_access';
 import { AssistantRefusal } from '../../../principal';
 import { consumeWriteAllowance, recordActivity } from '../../activity_log';
+import { GROCERY_READ_LIMIT, groceryItemsOf } from '../../grocery_documents';
 import type { AssistantTool } from '../../tool';
 import { documentId } from '../../validators';
 import { firstNames, householdClock, requireSwitchedOnInApp, wallClock } from './home_care_checks';
@@ -100,6 +101,20 @@ export const listHomeProducts: AssistantTool<typeof listInput, typeof listOutput
   },
 };
 
+/**
+ * Whether an unbought line of [name] is already on the list, which the
+ * `addLowStockToGroceries` trigger leaves as it is rather than add a second.
+ */
+export function unboughtLineNamed(items: readonly DocumentData[], name: string): boolean {
+  const key = normalisedName(name);
+  return items.some(
+    (item) =>
+      (item['boughtBy'] === null || item['boughtBy'] === undefined) &&
+      typeof item['name'] === 'string' &&
+      normalisedName(item['name']) === key,
+  );
+}
+
 const stockInput = z.strictObject({
   product_id: documentId.describe('The product, from list_home_products.'),
   level: z.enum(STOCK_LEVELS).describe('How much is left: full, half, low or out.'),
@@ -116,13 +131,14 @@ const stockOutput = z.object({
  * much of a product is left exactly as the app does — only the three stock
  * keys, stamped with the caller's member and the server's time — so the
  * existing `addLowStockToGroceries` trigger puts a product that crosses into
- * low or out on the grocery list.
+ * low or out on the grocery list, unless an unbought line of its name is
+ * already there; the answer says which, by the trigger's own test.
  */
 export const setProductStock: AssistantTool<typeof stockInput, typeof stockOutput> = {
   name: 'set_product_stock',
   title: 'Mark how much is left',
   description:
-    'Marks how much of a NestPrep cleaning product is left: full, half, low or out, as the member this connection belongs to. Marking a product low or out (from full or half) puts it on the grocery list by itself, once; goes_on_grocery_list says whether this mark does. Use ids from list_home_products. Needs stock tracking switched on in NestPrep.',
+    'Marks how much of a NestPrep cleaning product is left: full, half, low or out, as the member this connection belongs to. Marking a product low or out (from full or half) puts it on the grocery list by itself, once; goes_on_grocery_list says whether this mark does (false when an unbought line of that name is already there). Use ids from list_home_products. Needs stock tracking switched on in NestPrep.',
   scope: 'homecare:write',
   annotations: {
     readOnlyHint: false,
@@ -176,14 +192,27 @@ export const setProductStock: AssistantTool<typeof stockInput, typeof stockOutpu
         }) !== null;
       return { product: after, changed: true, restocks };
     });
-    const names = await firstNames(store, principal.householdId);
+    const [names, list] = await Promise.all([
+      firstNames(store, principal.householdId),
+      result.restocks
+        ? groceryItemsOf(store, principal.householdId)
+            .select('name', 'boughtBy')
+            .limit(GROCERY_READ_LIMIT)
+            .get()
+        : null,
+    ]);
     const product = toToolProduct(ref.id, result.product, true, names, zone);
     return {
       product: result.changed
         ? { ...product, stock_marked_on: householdClock(access.household, now).today }
         : product,
       changed: result.changed,
-      goes_on_grocery_list: result.restocks,
+      goes_on_grocery_list:
+        list !== null &&
+        !unboughtLineNamed(
+          list.docs.map((doc) => doc.data()),
+          result.product.name,
+        ),
     };
   },
 };

@@ -68,18 +68,15 @@ const NEW_TASK = {
 
 async function givenClaim(completionId: string, status: 'pending' | 'awarded'): Promise<void> {
   const [taskId, occurrenceDate] = completionId.split('_');
-  await household()
-    .collection('pointClaims')
-    .doc(completionId)
-    .set({
-      memberId: EMMA,
-      taskId,
-      occurrenceDate,
-      title: 'Make your bed',
-      points: 2,
-      status,
-      round: 0,
-    });
+  await household().collection('pointClaims').doc(completionId).set({
+    memberId: EMMA,
+    taskId,
+    occurrenceDate,
+    title: 'Make your bed',
+    points: 2,
+    status,
+    round: 0,
+  });
 }
 
 beforeEach(async () => {

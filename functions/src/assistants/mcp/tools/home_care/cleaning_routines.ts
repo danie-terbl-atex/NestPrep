@@ -444,8 +444,21 @@ export const saveCleaningRoutine: AssistantTool<typeof saveInput, typeof saveOut
       return { saved: after, changed: Object.keys(changes) };
     });
     const date = householdClock(access.household, now).today;
+    const [tick, view] = await Promise.all([
+      fresh === null
+        ? homeCareOf(store, householdId, HOME_CARE_ROUTINE_TICKS)
+            .doc(routineTickId(ref.id, date))
+            .get()
+        : null,
+      viewFor(store, householdId, date),
+    ]);
     return {
-      routine: toToolRoutine(ref.id, saved, [], await viewFor(store, householdId, date)),
+      routine: toToolRoutine(
+        ref.id,
+        saved,
+        parsed(storedTick, tick?.data())?.doneItemIds ?? [],
+        view,
+      ),
       created: fresh !== null,
       changed,
     };

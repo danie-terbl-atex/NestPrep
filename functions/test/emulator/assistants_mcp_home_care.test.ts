@@ -37,6 +37,7 @@ import {
   EMMA,
   HOUSEHOLD,
   NOW,
+  PAT,
   SAM,
   STRANGER,
   THANDI,
@@ -141,6 +142,7 @@ describe('get_home_care_day', () => {
     expect(day.on_shift).toEqual([
       { helper_id: THANDI.member, helper: 'Thandi', since_date: '2026-10-29', since_time: '07:00' },
     ]);
+    expect(day.truncated).toBe(false);
   });
 
   it('another day shows that day; switched-off parts are left out', async () => {
@@ -152,6 +154,23 @@ describe('get_home_care_day', () => {
     const day = await getHomeCareDay.run(adminDb(), sam, {}, NOW);
     expect(day.routines).toEqual([]);
     expect(day.on_shift).toBeNull();
+  });
+
+  it('never drops the day asked for behind a long overdue tail, and says when jobs were left out', async () => {
+    const late = await data(job(LATE_JOB));
+    const batch = adminDb().batch();
+    for (let n = 0; n < 200; n++) {
+      batch.set(job(`job-old-${String(n)}`), { ...late, dueDate: '2026-10-20' });
+    }
+    await batch.commit();
+    const day = await getHomeCareDay.run(adminDb(), sam, {}, NOW);
+    expect(
+      day.jobs
+        .map((each) => each.id)
+        .slice(0, 2)
+        .sort(),
+    ).toEqual([OVEN_JOB, WINDOWS_JOB].sort());
+    expect(day.truncated).toBe(true);
   });
 
   it('a helper is refused, whatever her grant', async () => {
@@ -189,6 +208,25 @@ describe('list_cleaning_jobs', () => {
       NOW,
     );
     expect(none.jobs).toEqual([]);
+  });
+
+  it('a to alone, even one before today, lists the 45 days up to it', async () => {
+    const answer = await listCleaningJobs.run(
+      adminDb(),
+      sam,
+      { to: '2026-10-25', include_history: false },
+      NOW,
+    );
+    expect(answer).toMatchObject({ from: '2026-09-11', to: '2026-10-25' });
+    expect(answer.jobs.map((each) => each.id)).toEqual([DONE_JOB]);
+    const ahead = await listCleaningJobs.run(
+      adminDb(),
+      sam,
+      { from: '2026-10-26', include_history: false },
+      NOW,
+    );
+    expect(ahead).toMatchObject({ from: '2026-10-26', to: '2026-12-09' });
+    expect(ahead.jobs.map((each) => each.id)).toEqual([LATE_JOB, OVEN_JOB, WINDOWS_JOB]);
   });
 
   it('refuses a window backwards or wider than 62 days', async () => {
@@ -250,7 +288,32 @@ describe('create_cleaning_job', () => {
       },
     ]);
     expect(answer.job).toMatchObject({ room: 'Kitchen', helper: 'Thandi', steps_done: 0 });
+    expect(objects.deletedObjects).toEqual([]);
     expect(await activity()).toEqual([{ tool: 'create_cleaning_job', kind: 'cleaningJob', id }]);
+  });
+
+  it('takes the placeholder away again when the job cannot be saved after it went up', async () => {
+    objects.afterSave = async (): Promise<void> => {
+      await household().collection('homeCareRooms').doc(KITCHEN).delete();
+    };
+    await expect(
+      createCleaningJob.run(adminDb(), sam, createCleaningJob.input.parse(NEW_JOB), NOW),
+    ).rejects.toMatchObject({ kind: 'badRequest', reason: 'unknownRoom' });
+    const [saved] = objects.saved;
+    expect(objects.deletedObjects).toEqual([saved?.path]);
+    expect((await household().collection('homeCareJobs').get()).size).toBe(4);
+    expect(await activity()).toEqual([]);
+  });
+
+  it('a placeholder Storage cannot take away leaves the refusal as it was', async () => {
+    objects.failDeletes = true;
+    objects.afterSave = async (): Promise<void> => {
+      await household().collection('homeCareRooms').doc(KITCHEN).delete();
+    };
+    await expect(
+      createCleaningJob.run(adminDb(), sam, createCleaningJob.input.parse(NEW_JOB), NOW),
+    ).rejects.toMatchObject({ kind: 'badRequest', reason: 'unknownRoom' });
+    expect(objects.deletedObjects).toEqual([]);
   });
 
   it('may go to a helper profile nobody has claimed yet', async () => {
@@ -524,6 +587,22 @@ describe('room routines', () => {
     ]);
   });
 
+  it("a change answers with today's ticks still on the routine", async () => {
+    const answer = await saveCleaningRoutine.run(
+      adminDb(),
+      sam,
+      saveCleaningRoutine.input.parse({ routine_id: KITCHEN_ROUTINE, name: 'Kitchen weekdays' }),
+      NOW,
+    );
+    expect(answer.changed).toEqual(['name']);
+    expect(answer.routine.items.map((item) => [item.id, item.done])).toEqual([
+      ['i1', false],
+      ['i2', true],
+      ['i3', false],
+    ]);
+    expect(answer.routine.done_count).toBe(1);
+  });
+
   it('changes one in the keys that move; a new cadence brings its rhythm', async () => {
     await household().collection('homeCareRoutines').doc(KITCHEN_ROUTINE).update({ extra: 1 });
     const answer = await saveCleaningRoutine.run(
@@ -683,6 +762,35 @@ describe('products', () => {
     const same = await setProductStock.run(adminDb(), sam, { product_id: JIK, level: 'out' }, NOW);
     expect(same.changed).toBe(false);
     expect(await activity()).toHaveLength(2);
+  });
+
+  it('says it will not reach the grocery list when an unbought line of that name is already there', async () => {
+    const list = household().collection('groceryItems');
+    await list.doc('line-spray').set({
+      name: '  blue SPRAY ',
+      quantity: null,
+      addedBy: SAM.member,
+      addedAt: Timestamp.now(),
+      boughtAt: null,
+      boughtBy: null,
+    });
+    const answer = await setProductStock.run(
+      adminDb(),
+      sam,
+      { product_id: SPRAY, level: 'low' },
+      NOW,
+    );
+    expect(answer).toMatchObject({ changed: true, goes_on_grocery_list: false });
+
+    await list.doc('line-spray').update({ boughtBy: PAT.member, boughtAt: Timestamp.now() });
+    await setProductStock.run(adminDb(), sam, { product_id: SPRAY, level: 'full' }, NOW);
+    const bought = await setProductStock.run(
+      adminDb(),
+      sam,
+      { product_id: SPRAY, level: 'out' },
+      NOW,
+    );
+    expect(bought.goes_on_grocery_list).toBe(true);
   });
 
   it('refuses a missing product, another household’s, and stock while tracking is off', async () => {

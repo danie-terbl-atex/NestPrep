@@ -12,7 +12,12 @@ import { AssistantRefusal } from '../../../principal';
 import { consumeWriteAllowance, recordActivity } from '../../activity_log';
 import type { AssistantTool } from '../../tool';
 import { EVENT_WINDOW_DAYS, calendarDate, documentId } from '../../validators';
-import { jobPhotoFolder, placeholderBeforePhoto, savePlaceholderBeforePhoto } from './before_photo';
+import {
+  beforePhotoPath,
+  jobPhotoFolder,
+  placeholderBeforePhoto,
+  savePlaceholderBeforePhoto,
+} from './before_photo';
 import {
   firstNames,
   householdClock,
@@ -43,6 +48,25 @@ import { roomNames, toToolJob, toToolJobEvents, toolJob, type Lookups } from './
 
 /** Jobs answered with their history at once; each costs a read of its events. */
 const HISTORY_JOB_LIMIT = 25;
+
+/** The default window: two weeks behind today to a month ahead, 45 days counting both ends. */
+const DEFAULT_DAYS_BACK = 14;
+const DEFAULT_DAYS_AHEAD = 30;
+const DEFAULT_SPAN = DEFAULT_DAYS_BACK + DEFAULT_DAYS_AHEAD;
+
+/**
+ * The due-day window to list: what was asked, with a missing end the default
+ * span away from the given one, so a `to` alone in the past still lists.
+ */
+export function jobWindow(
+  today: string,
+  from: string | undefined,
+  to: string | undefined,
+): { from: string; to: string } {
+  if (from !== undefined) return { from, to: to ?? addDays(from, DEFAULT_SPAN) };
+  if (to !== undefined) return { from: addDays(to, -DEFAULT_SPAN), to };
+  return { from: addDays(today, -DEFAULT_DAYS_BACK), to: addDays(today, DEFAULT_DAYS_AHEAD) };
+}
 
 const jobTitle = z.string().trim().min(1).max(JOB_TITLE_LIMIT);
 const jobNote = z.string().trim().max(JOB_NOTE_LIMIT);
@@ -78,11 +102,13 @@ const listInput = z.strictObject({
     .describe('Only jobs in these statuses. Leave out for all.'),
   from: calendarDate
     .optional()
-    .describe('First due day, YYYY-MM-DD. Defaults to two weeks before today.'),
+    .describe(
+      `First due day, YYYY-MM-DD. Defaults to ${String(DEFAULT_SPAN)} days before to, or two weeks before today.`,
+    ),
   to: calendarDate
     .optional()
     .describe(
-      `Last due day, YYYY-MM-DD, inclusive; at most ${String(EVENT_WINDOW_DAYS)} days after from. Defaults to a month after today.`,
+      `Last due day, YYYY-MM-DD, inclusive; at most ${String(EVENT_WINDOW_DAYS)} days after from. Defaults to ${String(DEFAULT_SPAN)} days after from, or a month after today.`,
     ),
   include_history: z
     .boolean()
@@ -121,8 +147,7 @@ export const listCleaningJobs: AssistantTool<typeof listInput, typeof listOutput
   run: async (store, principal, args, now) => {
     const access = await requireAccess(store, principal, 'homecare:read', now);
     const { zone, today } = householdClock(access.household, now);
-    const from = args.from ?? addDays(today, -14);
-    const to = args.to ?? addDays(today, 30);
+    const { from, to } = jobWindow(today, args.from, args.to);
     const span = daysBetween(from, to) + 1;
     if (span < 1 || span > EVENT_WINDOW_DAYS) {
       throw new AssistantRefusal(
@@ -219,6 +244,22 @@ async function requireNoTwin(
   );
 }
 
+async function discardPlaceholder(
+  photos: ObjectStore,
+  householdId: string,
+  jobId: string,
+): Promise<void> {
+  try {
+    await photos.deleteObjects([beforePhotoPath(householdId, jobId)]);
+  } catch (error) {
+    logger.warn('placeholder before photo left after a failed job create', {
+      householdId,
+      jobId,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+}
+
 /**
  * `create_cleaning_job` with the Storage it puts the before photo in
  * (assistants ADR-0007; home-care ADR-0001, ADR-0003). Writes exactly the job
@@ -226,7 +267,8 @@ async function requireNoTwin(
  * — in the caller's member's name. The helper must be one the household lets
  * see home care, the room and products this household's. The app requires a
  * before photo, so the plain placeholder goes up first, as the app's photo
- * does, and the job names it.
+ * does, and the job names it; a job that then fails to save takes it away
+ * again.
  */
 export function createCleaningJobWith(
   objects: () => ObjectStore,
@@ -267,7 +309,8 @@ export function createCleaningJobWith(
       });
       await requireNoTwin(store, householdId, args);
       await consumeWriteAllowance(store, principal, now);
-      await savePlaceholderBeforePhoto(objects(), householdId, ref.id, principal.uid);
+      const photos = objects();
+      await savePlaceholderBeforePhoto(photos, householdId, ref.id, principal.uid);
 
       const stored: StoredJob = {
         title: args.title,
@@ -284,50 +327,55 @@ export function createCleaningJobWith(
         revision: 0,
         createdBy: access.memberId,
       };
-      await store.runTransaction(async (transaction) => {
-        await requireHomeCareHelper(
-          transaction,
-          store,
-          householdId,
-          access.household,
-          args.helper_id,
-        );
-        await requireRoom(transaction, store, householdId, args.room_id);
-        await requireProducts(transaction, store, householdId, args.product_ids);
-        transaction.set(ref, {
-          title: stored.title,
-          roomId: stored.roomId,
-          helperId: stored.helperId,
-          dueDate: stored.dueDate,
-          note: stored.note,
-          productIds: stored.productIds,
-          steps: stored.steps.map((step) => ({ id: step.id, text: step.text })),
-          doneStepIds: [],
-          beforePhoto: placeholderBeforePhoto(),
-          marks: [],
-          afterPhoto: null,
-          status: 'assigned',
-          reviewNote: null,
-          revision: 0,
-          createdBy: access.memberId,
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
+      try {
+        await store.runTransaction(async (transaction) => {
+          await requireHomeCareHelper(
+            transaction,
+            store,
+            householdId,
+            access.household,
+            args.helper_id,
+          );
+          await requireRoom(transaction, store, householdId, args.room_id);
+          await requireProducts(transaction, store, householdId, args.product_ids);
+          transaction.set(ref, {
+            title: stored.title,
+            roomId: stored.roomId,
+            helperId: stored.helperId,
+            dueDate: stored.dueDate,
+            note: stored.note,
+            productIds: stored.productIds,
+            steps: stored.steps.map((step) => ({ id: step.id, text: step.text })),
+            doneStepIds: [],
+            beforePhoto: placeholderBeforePhoto(),
+            marks: [],
+            afterPhoto: null,
+            status: 'assigned',
+            reviewNote: null,
+            revision: 0,
+            createdBy: access.memberId,
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          transaction.set(jobEventRef(ref, 0), {
+            status: 'assigned',
+            by: access.memberId,
+            note: null,
+            at: FieldValue.serverTimestamp(),
+          });
+          recordActivity(
+            transaction,
+            store,
+            { principal, memberId: access.memberId },
+            'create_cleaning_job',
+            [{ kind: 'cleaningJob', id: ref.id }],
+            now,
+          );
         });
-        transaction.set(jobEventRef(ref, 0), {
-          status: 'assigned',
-          by: access.memberId,
-          note: null,
-          at: FieldValue.serverTimestamp(),
-        });
-        recordActivity(
-          transaction,
-          store,
-          { principal, memberId: access.memberId },
-          'create_cleaning_job',
-          [{ kind: 'cleaningJob', id: ref.id }],
-          now,
-        );
-      });
+      } catch (error) {
+        await discardPlaceholder(photos, householdId, ref.id);
+        throw error;
+      }
       const { today } = householdClock(access.household, now);
       return { job: toToolJob(ref.id, stored, await lookupsFor(store, householdId, today)) };
     },

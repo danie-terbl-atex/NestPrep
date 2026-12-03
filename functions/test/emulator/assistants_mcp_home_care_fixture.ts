@@ -77,6 +77,7 @@ export async function givenOakStreetHomeCare(): Promise<void> {
     homeCareShifts: true,
     homeCareHelperLanguage: true,
     nannyPickups: true,
+    nannyShiftOnly: true,
   });
   await home.update(new FieldPath('access', THANDI.uid, 'homeCare'), 'own');
   await home.collection('members').doc(ZODWA).set({
@@ -467,7 +468,10 @@ export class RecordingObjects implements ObjectStore {
     metadata: Readonly<Record<string, string>> | undefined;
   }[] = [];
   readonly deletedPrefixes: string[] = [];
+  readonly deletedObjects: string[] = [];
   failDeletes = false;
+  /** Runs once a save is recorded, as something else changing meanwhile. */
+  afterSave: (() => Promise<void>) | null = null;
 
   deletePrefix(prefix: string): Promise<void> {
     if (this.failDeletes) return Promise.reject(new Error('storage down'));
@@ -483,7 +487,7 @@ export class RecordingObjects implements ObjectStore {
     customMetadata?: Readonly<Record<string, string>>,
   ): Promise<void> {
     this.saved.push({ path, bytes: contents.length, contentType, metadata: customMetadata });
-    return Promise.resolve();
+    return this.afterSave === null ? Promise.resolve() : this.afterSave();
   }
 
   read(): Promise<Buffer | null> {
@@ -494,7 +498,9 @@ export class RecordingObjects implements ObjectStore {
     return Promise.resolve([]);
   }
 
-  deleteObjects(): Promise<void> {
+  deleteObjects(paths: readonly string[]): Promise<void> {
+    if (this.failDeletes) return Promise.reject(new Error('storage down'));
+    this.deletedObjects.push(...paths);
     return Promise.resolve();
   }
 
