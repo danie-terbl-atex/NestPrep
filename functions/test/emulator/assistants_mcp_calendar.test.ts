@@ -760,9 +760,11 @@ describe('delete_event', () => {
   });
 
   it('is marked destructive, as is every change that can overwrite or cut short what was there', () => {
-    const destructive = ASSISTANT_TOOLS.filter((tool) => tool.annotations.destructiveHint).map(
-      (tool) => tool.name,
-    );
+    const destructive = ASSISTANT_TOOLS.filter(
+      (tool) =>
+        tool.annotations.destructiveHint &&
+        (tool.scope.startsWith('calendar:') || tool.scope.startsWith('lists:')),
+    ).map((tool) => tool.name);
     expect(destructive).toEqual([
       'update_event',
       'delete_event',

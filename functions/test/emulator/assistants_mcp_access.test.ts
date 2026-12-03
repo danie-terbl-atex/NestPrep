@@ -45,6 +45,10 @@ const VALID_ARGS: Record<string, unknown> = {
   update_grocery_item: { item_id: 'missing', name: 'x' },
   tick_grocery_items: { item_ids: ['missing'] },
   remove_grocery_items: { item_ids: ['missing'] },
+  get_lunch_week: { child_id: 'm-emma' },
+  list_lunch_items: {},
+  set_lunch_slots: { child_id: 'm-emma', picks: [{ day: 1, slot: 'fruit', item_id: 'missing' }] },
+  mark_lunch_packed: { child_id: 'm-emma', date: '2026-10-29' },
 };
 
 beforeEach(async () => {
