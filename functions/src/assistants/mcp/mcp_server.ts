@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions/v2';
 
 import { AssistantRefusal, type AssistantPrincipal, type AssistantRefusalKind } from '../principal';
 import type { ListedTool } from './tool';
-import { ASSISTANT_TOOLS } from './tools';
+import { toolsListedFor } from './tools';
 
 /** What an MCP server answering one HTTP request acts with. */
 export interface McpCallContext {
@@ -68,17 +68,17 @@ async function answer(
 }
 
 /**
- * The MCP server for one request (assistants ADR-0001): the v1 tools, each
- * with its title, explicit hints and both schemas, and nothing else — no
- * resources, prompts or list-change notifications, because the list never
- * changes while a connection is open.
+ * The MCP server for one request (assistants ADR-0001, ADR-0007): the tools
+ * this connection is shown, each with its title, explicit hints and both
+ * schemas, and nothing else — no resources, prompts or list-change
+ * notifications, because the list never changes while a connection is open.
  */
 export function buildMcpServer(context: McpCallContext): McpServer {
   const server = new McpServer(
     { name: 'nestprep', title: 'NestPrep', version: '1.0.0' },
     { capabilities: { tools: { listChanged: false } }, instructions: INSTRUCTIONS },
   );
-  for (const tool of ASSISTANT_TOOLS) {
+  for (const tool of toolsListedFor(context.principal.scopes)) {
     server.registerTool(
       tool.name,
       {

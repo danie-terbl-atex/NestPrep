@@ -49,7 +49,7 @@ export const ACTIVITY_TARGET_KINDS = [
 export type ActivityTargetKind = (typeof ACTIVITY_TARGET_KINDS)[number];
 
 /** The privacy notice a member agrees to on the consent page; raised when its words change. */
-export const ASSISTANT_CONSENT_VERSION = 1;
+export const ASSISTANT_CONSENT_VERSION = 2;
 
 const timestamp = z.instanceof(Timestamp);
 
