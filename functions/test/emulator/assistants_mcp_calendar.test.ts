@@ -39,6 +39,8 @@ import { adminDb, clearFirestore } from './emulator_harness';
  */
 
 const household = (): DocumentReference => adminDb().collection('households').doc(HOUSEHOLD);
+/** The ten v1 tools lead the table; later areas pin their own hints. */
+const V1_TOOL_COUNT = 10;
 const sam = principalFor(SAM);
 const pat = principalFor(PAT);
 
