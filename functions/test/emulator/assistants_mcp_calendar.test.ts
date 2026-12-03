@@ -762,7 +762,7 @@ describe('delete_event', () => {
   });
 
   it('is marked destructive, as is every change that can overwrite or cut short what was there', () => {
-    const v1Tools = ASSISTANT_TOOLS.slice(0, 10);
+    const v1Tools = ASSISTANT_TOOLS.slice(0, V1_TOOL_COUNT);
     const destructive = v1Tools
       .filter((tool) => tool.annotations.destructiveHint)
       .map((tool) => tool.name);
