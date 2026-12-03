@@ -45,6 +45,17 @@ const VALID_ARGS: Record<string, unknown> = {
   update_grocery_item: { item_id: 'missing', name: 'x' },
   tick_grocery_items: { item_ids: ['missing'] },
   remove_grocery_items: { item_ids: ['missing'] },
+  get_stars: {},
+  review_chore: { claim_id: 'missing', decision: 'approve' },
+  list_rewards: {},
+  save_reward: { title: 'Park', cost: 2 },
+  delete_reward: { reward_id: 'missing' },
+  request_reward: { reward_id: 'missing', member_id: 'missing' },
+  settle_reward_request: { request_id: 'missing', decision: 'given' },
+  list_kid_routines: {},
+  save_kid_routine: { routine_id: 'missing', points: 1 },
+  delete_kid_routine: { routine_id: 'missing' },
+  tick_kid_routine_steps: { routine_id: 'missing', member_id: 'missing', steps: 'all' },
 };
 
 beforeEach(async () => {
