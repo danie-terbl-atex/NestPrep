@@ -5,7 +5,20 @@ enum AssistantScope {
   calendarRead('calendar:read'),
   calendarWrite('calendar:write'),
   listsRead('lists:read'),
-  listsWrite('lists:write');
+  listsWrite('lists:write'),
+  peopleRead('people:read'),
+  peopleWrite('people:write'),
+  allergiesRead('allergies:read'),
+  todosRead('todos:read'),
+  todosWrite('todos:write'),
+  mealsRead('meals:read'),
+  mealsWrite('meals:write'),
+  lunchRead('lunch:read'),
+  lunchWrite('lunch:write'),
+  homeCareRead('homecare:read'),
+  homeCareWrite('homecare:write'),
+  nannyRead('nanny:read'),
+  nannyWrite('nanny:write');
 
   const AssistantScope(this.wire);
 

@@ -34,10 +34,9 @@ void main() {
     final source = file.readAsStringSync();
     final start = source.indexOf('$constant = [');
     final block = source.substring(start, source.indexOf('] as const', start));
-    return RegExp("'([^']+)'")
-        .allMatches(block)
-        .map((match) => match.group(1)!)
-        .toList();
+    return RegExp(
+      "'([^']+)'",
+    ).allMatches(block).map((match) => match.group(1)!).toList();
   }
 
   /// The field names in the first `hasOnly([...])` after [anchor].
@@ -45,10 +44,9 @@ void main() {
     final source = rules.readAsStringSync();
     final from = source.indexOf('hasOnly(', source.indexOf(anchor));
     final block = source.substring(from, source.indexOf(']', from));
-    return RegExp("'(\\w+)'")
-        .allMatches(block)
-        .map((match) => match.group(1)!)
-        .toSet();
+    return RegExp(
+      "'(\\w+)'",
+    ).allMatches(block).map((match) => match.group(1)!).toSet();
   }
 
   /// Every field name any `onlyChanged([...])` in [rules] lets an edit move.

@@ -35,15 +35,20 @@ const EXPECTED: [name: string, scope: string, readOnly: boolean, destructive: bo
 ];
 
 describe('the v1 tools', () => {
-  it('are exactly these, in this order, with these scopes and hints', () => {
+  it('come first, exactly these, in this order, with these scopes and hints', () => {
     expect(
-      ASSISTANT_TOOLS.map((tool) => [
+      ASSISTANT_TOOLS.slice(0, EXPECTED.length).map((tool) => [
         tool.name,
         tool.scope,
         tool.annotations.readOnlyHint,
         tool.annotations.destructiveHint,
       ]),
     ).toEqual(EXPECTED);
+  });
+
+  it('share the table with later tools under names nobody else uses', () => {
+    const names = ASSISTANT_TOOLS.map((tool) => tool.name);
+    expect(new Set(names).size).toBe(names.length);
   });
 
   for (const tool of ASSISTANT_TOOLS) {
