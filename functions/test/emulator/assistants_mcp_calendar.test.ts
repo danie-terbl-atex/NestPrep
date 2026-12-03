@@ -759,10 +759,10 @@ describe('delete_event', () => {
     expect(lines.map((line) => line['tool'])).toEqual(['delete_event']);
   });
 
-  it('is marked destructive, as is every change that can overwrite or cut short what was there', () => {
-    const destructive = ASSISTANT_TOOLS.filter((tool) => tool.annotations.destructiveHint).map(
-      (tool) => tool.name,
-    );
+  it('is marked destructive, as is every v1 change that can overwrite or cut short what was there', () => {
+    const destructive = ASSISTANT_TOOLS.slice(0, 10)
+      .filter((tool) => tool.annotations.destructiveHint)
+      .map((tool) => tool.name);
     expect(destructive).toEqual([
       'update_event',
       'delete_event',

@@ -45,6 +45,16 @@ const VALID_ARGS: Record<string, unknown> = {
   update_grocery_item: { item_id: 'missing', name: 'x' },
   tick_grocery_items: { item_ids: ['missing'] },
   remove_grocery_items: { item_ids: ['missing'] },
+  search_recipes: {},
+  get_recipe: { recipe_id: 'missing' },
+  save_recipe: { name: 'Toast' },
+  add_recipe_photo: { recipe_id: 'missing', image_url: 'https://example.com/a.jpg' },
+  delete_recipe: { recipe_id: 'missing' },
+  list_meals: {},
+  get_meal_plan: {},
+  plan_meal: { date: '2026-11-02', slot: 'dinner', meal_name: 'Toast' },
+  clear_meal_slot: { date: '2026-11-02', slot: 'dinner' },
+  add_recipe_to_grocery_list: { recipe_id: 'missing' },
 };
 
 beforeEach(async () => {
