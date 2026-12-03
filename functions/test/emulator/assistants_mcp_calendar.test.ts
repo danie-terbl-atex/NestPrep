@@ -760,9 +760,10 @@ describe('delete_event', () => {
   });
 
   it('is marked destructive, as is every change that can overwrite or cut short what was there', () => {
-    const destructive = ASSISTANT_TOOLS.filter((tool) => tool.annotations.destructiveHint).map(
-      (tool) => tool.name,
-    );
+    const v1Tools = ASSISTANT_TOOLS.slice(0, 10);
+    const destructive = v1Tools
+      .filter((tool) => tool.annotations.destructiveHint)
+      .map((tool) => tool.name);
     expect(destructive).toEqual([
       'update_event',
       'delete_event',

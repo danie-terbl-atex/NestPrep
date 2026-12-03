@@ -45,6 +45,14 @@ const VALID_ARGS: Record<string, unknown> = {
   update_grocery_item: { item_id: 'missing', name: 'x' },
   tick_grocery_items: { item_ids: ['missing'] },
   remove_grocery_items: { item_ids: ['missing'] },
+  list_tasks: { from: '2026-10-29', to: '2026-11-04' },
+  create_task: { title: 'Bins out' },
+  update_task: { task_id: 'missing', title: 'x' },
+  delete_task: { task_id: 'missing' },
+  complete_task: { task_id: 'missing', date: '2026-10-29' },
+  list_todo_routines: {},
+  save_todo_routine: { name: 'Laundry day' },
+  delete_todo_routine: { routine_id: 'missing' },
 };
 
 beforeEach(async () => {
