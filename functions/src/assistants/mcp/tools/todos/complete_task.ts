@@ -2,6 +2,8 @@ import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/fir
 import { z } from 'zod';
 
 import { CLAIM_WINDOW_DAYS } from '../../../../chore_points/chore_eligibility';
+import { storedClaim } from '../../../../chore_points/point_documents';
+import { claimRef } from '../../../../chore_points/point_refs';
 import { isOccurrence } from '../../../../chore_points/occurrence_check';
 import { addDays } from '../../../../documents/expiry_schedule';
 import { memberRef } from '../../../../household/documents';
@@ -46,7 +48,7 @@ const output = z.object({
     .number()
     .int()
     .describe(
-      'Stars this tick gives (or this untick takes back from) the child; 0 when none. Awarded by NestPrep a moment later.',
+      'Stars this tick gives the child, or this untick takes back (only stars already given); 0 when none. NestPrep moves them a moment later.',
     ),
 });
 
@@ -80,6 +82,7 @@ function requireTickable(
   today: string,
   date: string,
   schedule: ReturnType<typeof scheduleOf>,
+  ticking: boolean,
 ): void {
   if (date > today) {
     throw new AssistantRefusal(
@@ -95,7 +98,8 @@ function requireTickable(
       `Only the last ${String(CLAIM_WINDOW_DAYS)} days can be ticked off or unticked from an assistant.`,
     );
   }
-  if (!isOccurrence(schedule.firstDate, schedule.rule, date)) {
+  // An untick stays allowed after the schedule moved, so the stars the old day earned can go back.
+  if (ticking && !isOccurrence(schedule.firstDate, schedule.rule, date)) {
     throw new AssistantRefusal(
       'badRequest',
       'notAnOccurrence',
@@ -176,25 +180,22 @@ export const completeTask: AssistantTool<typeof input, typeof output> = {
       const task = await readTask(transaction, store, principal.householdId, args.task_id);
       const routine = await routineOf(transaction, store, principal.householdId, task);
       const schedule = scheduleOf(task, routine);
-      requireTickable(today, args.date, schedule);
+      requireTickable(today, args.date, schedule, args.done);
 
-      const ref = completionsOf(store, principal.householdId).doc(
-        completionIdOf(args.task_id, args.date),
-      );
-      const existing = storedTodoCompletion.safeParse((await transaction.get(ref)).data()).data;
+      const completionId = completionIdOf(args.task_id, args.date);
+      const ref = completionsOf(store, principal.householdId).doc(completionId);
+      const snapshot = await transaction.get(ref);
+      const existing = storedTodoCompletion.safeParse(snapshot.data()).data;
       const answer = { task_id: args.task_id, date: args.date, done: args.done };
 
       if (!args.done) {
-        if (existing === undefined) {
+        if (!snapshot.exists) {
           return { ...answer, changed: false, completed_for: null, stars: 0 };
         }
-        const stars = await starsFor(
-          transaction,
-          store,
-          principal.householdId,
-          task,
-          existing.completedFor,
-        );
+        const claim = storedClaim.safeParse(
+          (await transaction.get(claimRef(store, principal.householdId, completionId))).data(),
+        ).data;
+        const stars = claim?.status === 'awarded' ? claim.points : 0;
         transaction.delete(ref);
         log(transaction, args.task_id, args.date);
         return { ...answer, changed: true, completed_for: null, stars };
@@ -205,11 +206,11 @@ export const completeTask: AssistantTool<typeof input, typeof output> = {
       if (existing?.completedFor === forMemberId) {
         return { ...answer, changed: false, completed_for: forMemberId, stars: 0 };
       }
-      if (existing !== undefined) {
+      if (snapshot.exists) {
         throw new AssistantRefusal(
           'conflict',
           'alreadyDone',
-          `That occurrence is already ticked off for member ${existing.completedFor}. Untick it first (done: false) if it was somebody else.`,
+          `That occurrence is already ticked off${existing === undefined ? '' : ` for member ${existing.completedFor}`}. Untick it first (done: false) if it was somebody else.`,
         );
       }
       const stars = await starsFor(transaction, store, principal.householdId, task, forMemberId);

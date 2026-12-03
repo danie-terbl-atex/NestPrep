@@ -103,7 +103,7 @@ export const tickKidRoutineSteps: AssistantTool<typeof input, typeof output> = {
           'That routine is not for this child. list_kid_routines shows who each routine is for.',
         );
       }
-      if (!fallsOn(routine, date)) {
+      if (args.done && !fallsOn(routine, date)) {
         throw new AssistantRefusal(
           'badRequest',
           'notAnOccurrence',

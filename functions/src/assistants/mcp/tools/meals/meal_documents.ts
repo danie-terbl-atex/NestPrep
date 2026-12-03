@@ -5,6 +5,7 @@ import { wallClockOf, knownZoneOr } from '../../../../calendar_sync/zoned_time';
 import { MEAL_SLOTS, mondayOf, type MealSlot } from '../../../../frames/frame_day';
 import { MEALS, MEAL_PLANS, planSlotKey } from '../../../../frames/frame_recipes';
 import type { HouseholdDocument } from '../../../../household/documents';
+import { isDocumentId } from '../../validators';
 
 /**
  * The meal library and the week plan as the app writes them (meal-planning
@@ -123,7 +124,7 @@ export async function mealsById(
   home: DocumentReference,
   ids: readonly string[],
 ): Promise<Record<string, ToolMeal>> {
-  const unique = [...new Set(ids)].filter((id) => id !== '');
+  const unique = [...new Set(ids)].filter(isDocumentId);
   if (unique.length === 0) return {};
   const docs = await store.getAll(...unique.map((id) => mealsOf(home).doc(id)));
   return Object.fromEntries(

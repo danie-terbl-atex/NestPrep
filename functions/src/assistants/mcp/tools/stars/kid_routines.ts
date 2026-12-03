@@ -288,7 +288,10 @@ function partsAfter(asked: readonly PartInput[], stored: readonly StoredPart[]):
     'part',
   );
   const byId = new Map(stored.map((part) => [part.id, part]));
-  const used = new Set(asked.flatMap((part) => (part.id === undefined ? [] : [part.id])));
+  const used = new Set([
+    ...stored.map((part) => part.id),
+    ...asked.flatMap((part) => (part.id === undefined ? [] : [part.id])),
+  ]);
   return asked.map((part) => {
     const kept = part.id === undefined ? undefined : byId.get(part.id);
     if (part.id !== undefined && kept === undefined) refuseUnknown('part', part.id);
@@ -303,16 +306,32 @@ function partsAfter(asked: readonly PartInput[], stored: readonly StoredPart[]):
 }
 
 /** The steps as stored once [asked] is applied: kept steps keep every key left out. */
-function stepsAfter(asked: readonly StepInput[], stored: readonly StoredStep[]): DocumentData[] {
+function stepsAfter(
+  asked: readonly StepInput[],
+  stored: readonly StoredStep[],
+  rawSteps: unknown,
+): DocumentData[] {
   requireUniqueIds(
     asked.map((step) => step.id),
     'step',
   );
   const byId = new Map(stored.map((step) => [step.id, step]));
-  const used = new Set(asked.flatMap((step) => (step.id === undefined ? [] : [step.id])));
+  const rawParts = rawPartsById(rawSteps);
+  const used = new Set([
+    ...stored.map((step) => step.id),
+    ...asked.flatMap((step) => (step.id === undefined ? [] : [step.id])),
+  ]);
   return asked.map((step) => {
     const kept = step.id === undefined ? undefined : byId.get(step.id);
     if (step.id !== undefined && kept === undefined) refuseUnknown('step', step.id);
+    const keptRaw = step.id === undefined ? [] : (rawParts.get(step.id) ?? []);
+    if (step.parts !== undefined && keptRaw.length !== (kept?.parts.length ?? 0)) {
+      throw new AssistantRefusal(
+        'conflict',
+        'partsUnreadable',
+        'That step has parts this connection cannot read, so it will not rewrite them. Change its parts in the NestPrep app, or leave parts out to keep them.',
+      );
+    }
     const note = step.note === '' ? null : step.note;
     return withoutEmpty({
       ...kept,
@@ -320,16 +339,22 @@ function stepsAfter(asked: readonly StepInput[], stored: readonly StoredStep[]):
       title: step.title,
       picture: step.picture === undefined ? kept?.picture : step.picture,
       note: note === undefined ? kept?.note : note,
-      parts:
-        step.parts === undefined
-          ? (kept?.parts ?? []).map((part) => withoutEmpty(part))
-          : partsAfter(step.parts, kept?.parts ?? []),
+      parts: step.parts === undefined ? keptRaw : partsAfter(step.parts, kept?.parts ?? []),
     });
   });
 }
 
+/** Each stored step's parts exactly as stored, by step id, so a kept step keeps parts this build cannot read. */
+function rawPartsById(rawSteps: unknown): Map<string, unknown[]> {
+  const steps = z
+    .array(z.looseObject({ id: z.string(), parts: z.array(z.unknown()).catch([]).default([]) }))
+    .catch([])
+    .parse(rawSteps);
+  return new Map(steps.map((step) => [step.id, step.parts]));
+}
+
 /** Only the keys [args] asks to set, as stored; steps merged into [stored]'s. */
-function askedKeys(args: SaveArgs, stored: readonly StoredStep[]): DocumentData {
+function askedKeys(args: SaveArgs, stored: readonly StoredStep[], rawSteps: unknown): DocumentData {
   const asked: Record<string, unknown> = {
     name: args.name,
     slot: args.slot,
@@ -343,7 +368,7 @@ function askedKeys(args: SaveArgs, stored: readonly StoredStep[]): DocumentData 
           ? null
           : minuteOf(args.finish_by),
     points: args.points,
-    steps: args.steps === undefined ? undefined : stepsAfter(args.steps, stored),
+    steps: args.steps === undefined ? undefined : stepsAfter(args.steps, stored, rawSteps),
   };
   return Object.fromEntries(Object.entries(asked).filter(([, value]) => value !== undefined));
 }
@@ -359,7 +384,7 @@ function newRoutine(args: SaveArgs, today: string): DocumentData {
     finishBy: null,
     points: 0,
     steps: [],
-    ...askedKeys(args, []),
+    ...askedKeys(args, [], []),
   };
 }
 
@@ -435,7 +460,7 @@ export const saveKidRoutine: AssistantTool<typeof saveInput, typeof saveOutput> 
           principal.householdId,
           routineId,
         );
-        const asked = askedKeys(args, routine.steps);
+        const asked = askedKeys(args, routine.steps, raw['steps']);
         const changes: DocumentData = Object.fromEntries(
           KID_ROUTINE_EDITABLE_KEYS.filter(
             (key) => key in asked && canonical(raw[key]) !== canonical(asked[key]),

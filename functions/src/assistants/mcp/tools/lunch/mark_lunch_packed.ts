@@ -12,7 +12,7 @@ import { requireAccess } from '../../../assistant_access';
 import { AssistantRefusal } from '../../../principal';
 import { consumeWriteAllowance, recordActivity } from '../../activity_log';
 import type { AssistantTool } from '../../tool';
-import { calendarDate } from '../../validators';
+import { calendarDate, isDocumentId } from '../../validators';
 import {
   LUNCH_PACKED,
   LUNCH_PANTRY,
@@ -20,7 +20,6 @@ import {
   LUNCH_SLOTS,
   childIdInput,
   householdCollection,
-  isDocumentId,
   packedIdOf,
   planIdOf,
   readLunchChild,

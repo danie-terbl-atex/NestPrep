@@ -6,7 +6,7 @@ import { requireAccess } from '../../../assistant_access';
 import { AssistantRefusal } from '../../../principal';
 import { consumeWriteAllowance, recordActivity } from '../../activity_log';
 import type { AssistantTool } from '../../tool';
-import { documentId } from '../../validators';
+import { documentId, isDocumentId } from '../../validators';
 import {
   LUNCH_FAVOURITES,
   LUNCH_ITEMS,
@@ -16,7 +16,6 @@ import {
   childIdInput,
   dateOfDay,
   householdCollection,
-  isDocumentId,
   lunchSlot,
   lunchWeekOf,
   planIdOf,

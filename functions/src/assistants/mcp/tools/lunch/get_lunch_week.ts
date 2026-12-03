@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { knownZoneOr, wallClockOf } from '../../../../calendar_sync/zoned_time';
 import { requireAccess } from '../../../assistant_access';
 import type { AssistantTool } from '../../tool';
+import { isDocumentId } from '../../validators';
 import {
   LUNCH_ITEMS,
   LUNCH_PACKED,
@@ -15,7 +16,6 @@ import {
   dateOfDay,
   directRead,
   householdCollection,
-  isDocumentId,
   lunchSlot,
   lunchWeekOf,
   packedIdOf,

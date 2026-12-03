@@ -20,7 +20,7 @@ import {
 import { childFoodRules } from '../../../../plan_week/week_reads';
 import { addDays, parseDay } from '../../../../school_letter/plain_date';
 import { AssistantRefusal } from '../../../principal';
-import { documentId } from '../../validators';
+import { documentId, isDocumentId } from '../../validators';
 
 /**
  * The lunch box as the app writes and reads it (lunch-box ADR-0001, ADR-0003,
@@ -174,11 +174,6 @@ export function slotKeyOf(day: number, slot: LunchSlotName): string {
   return `${String(day)}_${slot}`;
 }
 
-/** Whether [value] can name a document: a stored id this server did not check may not. */
-export function isDocumentId(value: unknown): value is string {
-  return documentId.safeParse(value).success;
-}
-
 /** Reads one document, inside a transaction or not. */
 export type Read = (ref: DocumentReference) => Promise<DocumentSnapshot>;
 
@@ -216,7 +211,8 @@ export async function readLunchChild(
     );
   }
   const profile = storedProfile.safeParse(profileSnapshot.data());
-  if (!profile.success) {
+  // A code a newer app build added is one the rules avoid but this server cannot check an item against.
+  if (!profile.success || !Object.keys(profile.data.allergies).every(isAllergen)) {
     throw new AssistantRefusal(
       'conflict',
       'foodRulesUnreadable',

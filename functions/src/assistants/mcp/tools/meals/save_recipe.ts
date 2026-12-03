@@ -1,4 +1,4 @@
-import type { DocumentData } from 'firebase-admin/firestore';
+import type { DocumentData, Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { householdRef } from '../../../../household/documents';
@@ -14,7 +14,7 @@ import {
   type SaveHouseholdRecipeInput,
 } from '../../../../recipes/own_recipe';
 import { COURSES } from '../../../../recipes/recipe';
-import { saveOwnRecipe } from '../../../../recipes/save_household_recipe';
+import { saveOwnRecipe, updateOwnRecipe } from '../../../../recipes/save_household_recipe';
 import { readFlag } from '../../../../shared/feature_flags';
 import { PAGE_LINK_MAX } from '../../../../shared/page_link';
 import { objectStore, type ObjectStore } from '../../../../shared/storage';
@@ -271,57 +271,66 @@ export function saveRecipeTool(
         );
       }
       const recipes = householdRef(store, principal.householdId).collection(HOUSEHOLD_RECIPES);
-      let base: Record<string, unknown>;
-      let recipeId: string;
-      if (args.recipe_id === undefined) {
-        recipeId = newOwnRecipeId();
-        base = newRecipeDefaults(args);
-      } else {
-        recipeId = ownRecipeIdOf(args.recipe_id);
-        const stored = await recipes.doc(recipeId).get();
-        const data = stored.data();
-        if (data === undefined) {
+      const recipeId =
+        args.recipe_id === undefined ? newOwnRecipeId() : ownRecipeIdOf(args.recipe_id);
+      const rebase = (stored: DocumentData | undefined): SaveHouseholdRecipeInput => {
+        if (stored === undefined) {
           throw new AssistantRefusal(
             'notFound',
             'recipeNotFound',
             'There is no recipe with that id in NestPrep. Use an id from search_recipes.',
           );
         }
-        if (data['source'] !== OWN_SOURCE) {
+        if (stored['source'] !== OWN_SOURCE) {
           throw new AssistantRefusal(
             'forbidden',
             'notOwnRecipe',
             'Only recipes this household saved itself can be changed.',
           );
         }
-        base = storedAsInput(data);
-      }
-      const recipe = parsedRecipe({
-        ...base,
-        ...changesOf(args, base),
-        householdId: principal.householdId,
-        recipeId,
-      });
+        const base = storedAsInput(stored);
+        return parsedRecipe({
+          ...base,
+          ...changesOf(args, base),
+          householdId: principal.householdId,
+          recipeId,
+        });
+      };
+      const fresh = newRecipeDefaults(args);
+      const recipe =
+        args.recipe_id === undefined
+          ? parsedRecipe({
+              ...fresh,
+              ...changesOf(args, fresh),
+              householdId: principal.householdId,
+              recipeId,
+            })
+          : rebase((await recipes.doc(recipeId).get()).data());
       await consumeWriteAllowance(store, principal, now);
 
-      try {
-        const saved = await saveOwnRecipe(
+      const logIt = (transaction: Transaction): void => {
+        recordActivity(
+          transaction,
           store,
-          objects(),
-          recipe,
-          access.memberId,
+          { principal, memberId: access.memberId },
+          'save_recipe',
+          [{ kind: 'recipe', id: recipeId }],
           now,
-          (transaction) => {
-            recordActivity(
-              transaction,
-              store,
-              { principal, memberId: access.memberId },
-              'save_recipe',
-              [{ kind: 'recipe', id: recipeId }],
-              now,
-            );
-          },
         );
+      };
+      try {
+        const saved =
+          args.recipe_id === undefined
+            ? await saveOwnRecipe(store, objects(), recipe, access.memberId, now, logIt)
+            : await updateOwnRecipe(
+                store,
+                principal.householdId,
+                recipeId,
+                access.memberId,
+                now,
+                rebase,
+                logIt,
+              );
         return {
           recipe_id: saved.id,
           name: recipe.name,

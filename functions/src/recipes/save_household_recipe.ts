@@ -2,6 +2,7 @@ import {
   FieldValue,
   Timestamp,
   type CollectionReference,
+  type DocumentData,
   type Firestore,
   type Transaction,
 } from 'firebase-admin/firestore';
@@ -106,6 +107,41 @@ export async function saveOwnRecipe(
     appVersion: input.appVersion,
   });
   return { id: input.recipeId, allergens: allergensOfOwnRecipe(input), created };
+}
+
+/**
+ * Changes a saved `own` recipe from the copy read inside the transaction, so
+ * an edit or photo committed meanwhile is kept, and the photos stay as they
+ * are; nothing is tidied, since an upload still in flight is not yet named on
+ * the recipe. `rebase` refuses when the stored recipe may not be changed.
+ */
+export async function updateOwnRecipe(
+  store: Firestore,
+  householdId: string,
+  recipeId: string,
+  memberId: string,
+  now: Date,
+  rebase: (stored: DocumentData | undefined) => SaveHouseholdRecipeInput,
+  also?: AlsoInSave,
+): Promise<SaveHouseholdRecipeResult> {
+  const ref = householdRef(store, householdId).collection(HOUSEHOLD_RECIPES).doc(recipeId);
+  const input = await store.runTransaction(async (transaction) => {
+    const rebased = withPublicLinks(rebase((await transaction.get(ref)).data()));
+    await writeRecipe(store, transaction, rebased, memberId, now);
+    also?.(transaction, false);
+    return rebased;
+  });
+  logger.info('household recipe saved', {
+    householdId,
+    recipeId,
+    memberId,
+    origin: input.origin,
+    created: false,
+    deduped: false,
+    lines: input.ingredients.length,
+    steps: input.steps.length,
+  });
+  return { id: recipeId, allergens: allergensOfOwnRecipe(input), created: false };
 }
 
 function logRefusal(

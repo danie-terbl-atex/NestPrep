@@ -21,7 +21,7 @@ import { requireAccess } from '../../../assistant_access';
 import { AssistantRefusal } from '../../../principal';
 import { consumeWriteAllowance, recordActivity, type ActivityTarget } from '../../activity_log';
 import type { AssistantTool } from '../../tool';
-import { calendarDate, documentId } from '../../validators';
+import { calendarDate, documentId, isDocumentId } from '../../validators';
 import {
   MEAL_NAME_LIMIT,
   WEEK_SLOT_LIMIT,
@@ -268,7 +268,9 @@ async function previousMeal(
   home: DocumentReference,
   mealId: string,
 ): Promise<ToolMeal> {
-  const meal = parsedMeal((await transaction.get(mealsOf(home).doc(mealId))).data());
+  const meal = isDocumentId(mealId)
+    ? parsedMeal((await transaction.get(mealsOf(home).doc(mealId))).data())
+    : null;
   return meal === null
     ? { id: mealId, name: '', recipe_id: null, recipe_kind: null }
     : toToolMeal(mealId, meal);

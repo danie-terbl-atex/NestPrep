@@ -46,7 +46,7 @@ const storedPart = z.looseObject({
   id: z.string(),
   text: z.string(),
   picture: z.string().nullish(),
-  weekdays: z.array(z.number().int()).catch([]).default([]),
+  weekdays: z.array(z.number().int()).default([]),
 });
 export type StoredPart = z.infer<typeof storedPart>;
 

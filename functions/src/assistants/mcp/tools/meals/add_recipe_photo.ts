@@ -10,7 +10,6 @@ import {
   ownRecipePhoto,
   type OwnRecipePhotoDocument,
 } from '../../../../recipes/own_recipe';
-import { tidyRecipePhotos } from '../../../../recipes/save_household_recipe';
 import { readFlag } from '../../../../shared/feature_flags';
 import { FetchRefused, guardedFetch } from '../../../../shared/guarded_fetch';
 import { PAGE_LINK_MAX, pageLink } from '../../../../shared/page_link';
@@ -166,15 +165,20 @@ export function addRecipePhotoTool(
       const photoId = newRecipePhotoId();
       const photo = ownRecipePhoto(principal.householdId, recipeId, {
         photoId,
-        credit: args.credit ?? before.sourceName,
+        credit: args.credit?.trim() || before.sourceName,
         sourceUrl: before.sourceUrl,
       });
       const objects = deps.objects();
       const stamp = { uploadedByUid: principal.uid };
-      await Promise.all([
+      const uploads = await Promise.allSettled([
         objects.save(photo.hero, cuts.hero, 'image/jpeg', PHOTO_CACHE, stamp),
         objects.save(photo.card, cuts.card, 'image/jpeg', PHOTO_CACHE, stamp),
       ]);
+      const failed = uploads.find((upload) => upload.status === 'rejected');
+      if (failed !== undefined) {
+        await objects.deleteObjects([photo.hero, photo.card]).catch(() => undefined);
+        throw failed.reason;
+      }
 
       const after = await store
         .runTransaction(async (transaction) => {
@@ -196,19 +200,25 @@ export function addRecipePhotoTool(
             now,
           );
           return {
-            cover: args.as === 'cover' ? photo : current.data.photo,
             gallery,
-            replaced: args.as === 'cover' && current.data.photo !== null,
+            replaced: args.as === 'cover' ? current.data.photo : null,
           };
         })
         .catch(async (error: unknown) => {
           await objects.deleteObjects([photo.hero, photo.card]).catch(() => undefined);
           throw error;
         });
-      const kept = [...(after.cover === null ? [] : [after.cover]), ...after.gallery].flatMap(
-        ({ card, hero }) => [card, hero],
-      );
-      await tidyRecipePhotos(objects, principal.householdId, recipeId, kept);
+      if (after.replaced !== null) {
+        await objects
+          .deleteObjects([after.replaced.hero, after.replaced.card])
+          .catch((error: unknown) => {
+            logger.warn('replaced recipe cover not removed', {
+              householdId: principal.householdId,
+              recipeId,
+              error: error instanceof Error ? error.name : 'unknown',
+            });
+          });
+      }
       logger.info('assistant recipe photo added', {
         householdId: principal.householdId,
         recipeId,
@@ -219,7 +229,7 @@ export function addRecipePhotoTool(
         recipe_id: recipeId,
         photo_id: photoId,
         saved_as: args.as,
-        replaced_cover: after.replaced,
+        replaced_cover: after.replaced !== null,
         gallery_count: after.gallery.length,
       };
     },

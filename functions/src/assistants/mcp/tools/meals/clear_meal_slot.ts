@@ -5,7 +5,7 @@ import { householdRef } from '../../../../household/documents';
 import { requireAccess } from '../../../assistant_access';
 import { consumeWriteAllowance, recordActivity } from '../../activity_log';
 import type { AssistantTool } from '../../tool';
-import { calendarDate } from '../../validators';
+import { calendarDate, isDocumentId } from '../../validators';
 import {
   filledSlotsOf,
   mealSlot,
@@ -58,7 +58,9 @@ export const clearMealSlot: AssistantTool<typeof input, typeof output> = {
     return store.runTransaction(async (transaction) => {
       const mealId = filledSlotsOf((await transaction.get(planRef)).data())[key];
       if (mealId === undefined) return { cleared: false, was: null };
-      const meal = parsedMeal((await transaction.get(mealsOf(home).doc(mealId))).data());
+      const meal = isDocumentId(mealId)
+        ? parsedMeal((await transaction.get(mealsOf(home).doc(mealId))).data())
+        : null;
       transaction.update(planRef, { [`slots.${key}`]: FieldValue.delete() });
       recordActivity(
         transaction,
