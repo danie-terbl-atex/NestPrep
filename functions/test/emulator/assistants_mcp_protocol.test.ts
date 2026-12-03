@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
 import { ASSISTANT_TOOLS, toolNamed } from '../../src/assistants/mcp/tools';
-import { ASSISTANT_TOOLS } from '../../src/assistants/mcp/tools';
 import {
   ORIGIN,
   SAM,
