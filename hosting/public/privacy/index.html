@@ -31,7 +31,7 @@
       <div class="wrap wrap--prose">
         <article class="prose">
           <h1>Privacy Policy</h1>
-          <p class="doc-meta">Version 8 · Updated 20 November 2026</p>
+          <p class="doc-meta">Version 9 · Updated 3 December 2026</p>
           <nav class="toc panel" aria-labelledby="toc-title">
             <h2 id="toc-title">Contents</h2>
             <ul>
@@ -70,7 +70,7 @@
 <h3>Your account</h3>
 <ul>
   <li>Your name, your email address and, if you sign in with Google, your Google profile picture.</li>
-  <li>How you sign in: with Google, or with an email address and a password. Passwords are handled by Google&#39;s Firebase Authentication service. We never see or store your password.</li>
+  <li>How you sign in: with Google, with Apple, or with an email address and a password. Passwords are handled by Google&#39;s Firebase Authentication service. We never see or store your password. If you sign in with Apple and choose to hide your email address, we receive Apple&#39;s private relay address instead of your own.</li>
   <li>A random account identifier, the households you belong to, which one you last had open, and when you created your account and last signed in.</li>
   <li>Which version of this policy and of our Terms you accepted, and when.</li>
 </ul>
@@ -183,7 +183,7 @@
 </ul>
 <p>A new creation becomes a member&#39;s avatar only when they choose to use it.</p>
 <h3>Shops you link: Checkers, Pick n Pay and Woolworths</h3>
-<p>NestPrep can find the things on your grocery list at Checkers Sixty60, Pick n Pay and Woolworths, and put them in <strong>your own cart</strong> at that shop. NestPrep never checks out and never pays; you do that in the shop&#39;s own app. NestPrep is not affiliated with these shops. They are not our service providers, and what they receive is handled under their own privacy policies and terms.</p>
+<p>Where NestPrep offers them, which is not on every device, NestPrep can find the things on your grocery list at Checkers Sixty60, Pick n Pay and Woolworths, and put them in <strong>your own cart</strong> at that shop. NestPrep never checks out and never pays; you do that in the shop&#39;s own app. NestPrep is not affiliated with these shops. They are not our service providers, and what they receive is handled under their own privacy policies and terms.</p>
 <ul>
   <li><strong>Looking for products.</strong> Your phone asks the shop directly, without an account. It sends the words of the grocery item or lunch idea, and a rough position so the shop can choose a nearby store and its prices: the centre of the area you chose, or your phone&#39;s own position only if you have already allowed NestPrep to use location. Pick n Pay is also sent that area&#39;s town and postal code. Woolworths&#39; search is run by its search provider, Constructor.io, which is also sent a random identifier for the search. We do not keep the position. We keep only the product you pick, on the grocery item. When a NestPrep Home frame looks for a product, our servers ask the shop instead of a phone.</li>
   <li><strong>Linking your Checkers account.</strong> The mobile number and the one-time SMS code you type are passed through our servers to Checkers. We keep a masked form of the number and the session Checkers gives us, encrypted, for the hour it lasts.</li>
@@ -193,15 +193,17 @@
 </ul>
 <p>Linking a shop is your choice and only links your own account; nobody else in your household can use it. You can unlink a shop at any time under Account, then Your shops, which deletes what we hold for it. Deleting your account does the same.</p>
 <h3>AI assistants you connect (Claude and ChatGPT)</h3>
-<p>An admin or parent can connect <strong>Claude</strong> (made by Anthropic) or <strong>ChatGPT</strong> (made by OpenAI) to one household, and then ask it to read and change the household&#39;s calendar and grocery list. No assistant is connected unless you connect it, on a NestPrep page that shows what it will be allowed to do.</p>
+<p>An admin or parent can connect <strong>Claude</strong> (made by Anthropic) or <strong>ChatGPT</strong> (made by OpenAI) to one household, and then ask it to read and change the household&#39;s information in NestPrep. No assistant is connected unless you connect it, on a NestPrep page that shows what it will be allowed to do, with a switch for each area.</p>
 <ul>
-  <li><strong>What a connected assistant can reach</strong>, within what you allowed: the household&#39;s name and time zone, its members&#39; first names and whether each is an adult or a child, the events in the household calendar, and the grocery list. It can add, change and delete events, and add, tick, change and remove grocery items.</li>
-  <li><strong>What it can never reach</strong>: allergies, medication, birthdays, documents and vaults, location, the nanny hub, home care, and events copied from a connected Google or Outlook calendar.</li>
+  <li><strong>What a connected assistant can reach</strong>, only within the areas you switched on and only what you can see yourself in NestPrep: the household&#39;s name and time zone, and its members&#39; first names and whether each is an adult or a child; the household calendar, birthdays, and which home a child is at on two-homes days; the grocery list; to-dos, chores, stars, rewards and children&#39;s routines; your recipes and the meal plan; children&#39;s lunch boxes; home care, meaning cleaning jobs, room routines, products and stock, and helpers&#39; shift times; the nanny hub&#39;s bookings, school runs and who collects a child (by first name), shift checklists, the children&#39;s cards, the house guide and the house rules; and each member&#39;s role, birthday, school, grade, clothing and shoe sizes, likes and dislikes.</li>
+  <li><strong>Allergies and diet only if you switch them on separately.</strong> That switch is off until you turn it on. With it on, an assistant can read which of the listed allergens each person must avoid, and their diet. Never the severity or your notes.</li>
+  <li><strong>What it can change.</strong> It can add, change, tick off and remove things in those areas, as you could. It cannot invite anyone, change what anyone may see, clock a shift in or out, or book a carer.</li>
+  <li><strong>What it can never reach</strong>: medication and other health details, documents and vaults, location, events copied from a connected Google or Outlook calendar, alarm and gate codes, emergency contacts, the details of the people allowed to collect your children, shift notes and photos, and your shop accounts.</li>
   <li><strong>Where that goes.</strong> What the assistant reads is sent to Anthropic or OpenAI, in the United States, and is handled under that company&#39;s own terms and privacy policy and the settings of your account with them. They are not our service providers.</li>
-  <li><strong>Photos stay with the assistant.</strong> If you give an assistant a photo, such as an invitation, it reads the photo itself. NestPrep never receives it.</li>
+  <li><strong>Photos.</strong> If you give an assistant a photo, such as an invitation or a page from a cookbook, it reads the photo itself; NestPrep never receives it. If you ask it to add a recipe&#39;s picture from a web page, NestPrep fetches that picture from the page and keeps a private copy with your recipe, credited to the page, as it does when you add a recipe from a link in the app.</li>
   <li><strong>What we keep</strong>: the connection (who made it, for which household, which assistant, what it may do, and when it was made and last used) and, for 90 days, a record of each change the assistant made. An event or grocery item an assistant added is marked as added through it. The keys the assistant uses are stored only in scrambled form.</li>
 </ul>
-<p>You can see and disconnect every assistant under More, then Connected assistants, and family members can switch assistants off for the whole household. Disconnecting stops access straight away. Leaving the household stops your connections working, and deleting your account removes them.</p>
+<p>You can see and disconnect every assistant under More, then Connected assistants, and family members can switch assistants off for the whole household. Disconnecting stops access straight away. Connections made before these areas existed keep exactly what they were given; to allow more, connect again. Leaving the household stops your connections working, and deleting your account removes them.</p>
 <h3>Product numbers, crash reports and security checks</h3>
 <ul>
   <li><strong>Product numbers.</strong> To know whether NestPrep is working we count weekly active households, lunch plans created per week and how many invites are sent. These are counted on our servers from random identifiers. We do <strong>not</strong> use an advertising or analytics SDK, we do not track you across other apps or websites, and the weekly totals contain no names or identifiers.</li>
