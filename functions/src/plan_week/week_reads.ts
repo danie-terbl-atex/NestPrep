@@ -19,6 +19,7 @@ import {
   storedSchool,
   type LunchPlanFacts,
   type StoredPrice,
+  type StoredProfile,
 } from './week_documents';
 
 /** Everything in a household a week's lunches are planned from, read once. */
@@ -71,19 +72,7 @@ export async function readWeekFacts(
   for (const doc of profiles.docs) {
     const profile = storedProfile.safeParse(doc.data());
     if (!profile.success || !profile.data.isChild) continue;
-    const rules = foodRulesFrom({
-      allergyCodes: Object.keys(profile.data.allergies).filter(isAllergen),
-      otherAllergies: Object.values(profile.data.otherAllergies).flatMap((entry) => {
-        const other = storedOtherAllergy.safeParse(entry);
-        return other.success ? [other.data.name] : [];
-      }),
-      diet: profile.data.diet,
-      schoolIsNutFree:
-        typeof profile.data.schoolId === 'string' && nutFreeSchools.has(profile.data.schoolId),
-      likes: profile.data.likes,
-      dislikes: profile.data.dislikes,
-    });
-    children.push({ memberId: doc.id, rules });
+    children.push({ memberId: doc.id, rules: childFoodRules(profile.data, nutFreeSchools) });
   }
 
   const storedWeekly = storedBudget.safeParse(budget.data());
@@ -94,6 +83,29 @@ export async function readWeekFacts(
     budgetCents: budget.exists && storedWeekly.success ? storedWeekly.data.cents : null,
     prices: await readPricesIn(store, householdId, weekPlans, monday),
   };
+}
+
+/**
+ * One child's food rules from their stored family profile and the
+ * household's nut-free schools — what planning a week and the assistants'
+ * lunch tools both check a box against (lunch-box ADR-0001, assistants
+ * ADR-0007).
+ */
+export function childFoodRules(
+  profile: StoredProfile,
+  nutFreeSchools: ReadonlySet<string>,
+): ChildFoodRules {
+  return foodRulesFrom({
+    allergyCodes: Object.keys(profile.allergies).filter(isAllergen),
+    otherAllergies: Object.values(profile.otherAllergies).flatMap((entry) => {
+      const other = storedOtherAllergy.safeParse(entry);
+      return other.success ? [other.data.name] : [];
+    }),
+    diet: profile.diet,
+    schoolIsNutFree: typeof profile.schoolId === 'string' && nutFreeSchools.has(profile.schoolId),
+    likes: profile.likes,
+    dislikes: profile.dislikes,
+  });
 }
 
 /**
