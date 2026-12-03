@@ -68,6 +68,11 @@ const VALID_ARGS: Record<string, unknown> = {
   save_kid_routine: { routine_id: 'missing', points: 1 },
   delete_kid_routine: { routine_id: 'missing' },
   tick_kid_routine_steps: { routine_id: 'missing', member_id: 'missing', steps: 'all' },
+  get_help: {},
+  list_people: {},
+  explain_access: {},
+  update_member_profile: { member_id: 'm-emma', grade: 'Grade 3' },
+  get_custody: { from: '2026-10-29', to: '2026-11-04' },
 };
 
 beforeEach(async () => {
