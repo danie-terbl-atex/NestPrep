@@ -18,7 +18,9 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
 import { EVENT_KEYS } from '../../src/assistants/mcp/event_documents';
+import { toolsListedFor } from '../../src/assistants/mcp/tools';
 import { GROCERY_ITEM_KEYS } from '../../src/assistants/mcp/grocery_documents';
 import { addProfile, household, joinAs } from './account_data_fixture';
 import {
@@ -234,9 +236,7 @@ describe('a parent connects Claude, and Claude does what the parent asked', () =
     expect(challenge.resourceMetadataUrl?.toString()).toBe(
       `${ISSUER}/.well-known/oauth-protected-resource/mcp`,
     );
-    expect(challenge.scope).toBe(
-      'household:read calendar:read calendar:write lists:read lists:write',
-    );
+    expect(challenge.scope).toBe(ASSISTANT_SCOPES.join(' '));
 
     const resource = await discoverOAuthProtectedResourceMetadata(
       RESOURCE,
@@ -309,7 +309,8 @@ describe('a parent connects Claude, and Claude does what the parent asked', () =
     const assistant = await mcpClient(tokens.access_token, true);
     expect(assistant.getNegotiatedProtocolVersion()).toBe('2026-07-28');
     const tools = await assistant.listTools();
-    expect(tools.tools.map((tool) => tool.name)).toEqual([
+    const names = tools.tools.map((tool) => tool.name);
+    expect(names.slice(0, 10)).toEqual([
       'get_household',
       'list_events',
       'create_event',
@@ -321,6 +322,11 @@ describe('a parent connects Claude, and Claude does what the parent asked', () =
       'tick_grocery_items',
       'remove_grocery_items',
     ]);
+    expect(names).toEqual(
+      toolsListedFor(z.array(z.enum(ASSISTANT_SCOPES)).parse(scope.split(' '))).map(
+        (tool) => tool.name,
+      ),
+    );
 
     const home = householdAnswer.parse(await structured(assistant, 'get_household'));
     expect(home.you.member_id).toBe(patMemberId);

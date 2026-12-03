@@ -31,6 +31,11 @@ const DOCUMENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export const documentId = z.string().regex(DOCUMENT_ID, 'not a NestPrep id');
 
+/** Whether [value] can name a document: a stored id this server did not check may not. */
+export function isDocumentId(value: unknown): value is string {
+  return documentId.safeParse(value).success;
+}
+
 export const calendarDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'a day as YYYY-MM-DD')

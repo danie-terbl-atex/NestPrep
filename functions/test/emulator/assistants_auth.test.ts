@@ -54,6 +54,8 @@ import {
   tokensOf,
 } from './assistants_fixture';
 import { adminDb, clearFirestore, closeAdmin, signUp } from './emulator_harness';
+import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
+import { ASSISTANT_CONSENT_VERSION } from '../../src/assistants/connections/connection_documents';
 
 /**
  * The assistants' authorization server end to end (assistants ADR-0002,
@@ -165,7 +167,7 @@ describe('a member connects Claude through its client metadata document', () => 
       clientName: 'Claude',
       host: new URL(claude.clientId).host,
       via: 'claude',
-      scopes: ['household:read', 'calendar:read', 'calendar:write', 'lists:read', 'lists:write'],
+      scopes: [...ASSISTANT_SCOPES],
     });
     const listed = await postJson(
       '/oauth/consent/households',
@@ -193,7 +195,7 @@ describe('a member connects Claude through its client metadata document', () => 
       clientName: 'Claude',
       via: 'claude',
       scopes: ['household:read', 'calendar:read'],
-      consent: { version: 1 },
+      consent: { version: ASSISTANT_CONSENT_VERSION },
       redirectUri: CLAUDE_CALLBACK,
       resource: RESOURCE,
       redeemedAt: null,
@@ -216,7 +218,7 @@ describe('a member connects Claude through its client metadata document', () => 
       clientName: 'Claude',
       via: 'claude',
       scopes: ['household:read', 'calendar:read'],
-      consent: { version: 1 },
+      consent: { version: ASSISTANT_CONSENT_VERSION },
       refreshGeneration: 0,
       lastUsedAt: null,
     });

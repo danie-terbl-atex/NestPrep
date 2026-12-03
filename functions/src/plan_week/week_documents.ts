@@ -79,6 +79,8 @@ export const storedProfile = z.object({
   schoolId: z.string().nullable().optional(),
 });
 
+export type StoredProfile = z.infer<typeof storedProfile>;
+
 export const storedOtherAllergy = z.object({ name: z.string().min(1) });
 
 export const storedSchool = z.object({ nutFree: z.boolean().optional().default(false) });

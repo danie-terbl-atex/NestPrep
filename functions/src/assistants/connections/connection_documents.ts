@@ -23,11 +23,33 @@ export const ASSISTANT_ACTIVITY = 'assistantActivity';
 
 export const ACTIVITY_RETENTION_DAYS = 90;
 
-export const ACTIVITY_TARGET_KINDS = ['event', 'groceryItem'] as const;
+export const ACTIVITY_TARGET_KINDS = [
+  'event',
+  'groceryItem',
+  'member',
+  'task',
+  'todoRoutine',
+  'taskCompletion',
+  'pointClaim',
+  'reward',
+  'rewardRequest',
+  'kidRoutine',
+  'kidRoutineTick',
+  'recipe',
+  'meal',
+  'mealPlan',
+  'lunchPlan',
+  'lunchPacked',
+  'cleaningJob',
+  'cleaningRoutine',
+  'cleaningRoutineTick',
+  'homeCareProduct',
+  'nannyChecklist',
+] as const;
 export type ActivityTargetKind = (typeof ACTIVITY_TARGET_KINDS)[number];
 
 /** The privacy notice a member agrees to on the consent page; raised when its words change. */
-export const ASSISTANT_CONSENT_VERSION = 1;
+export const ASSISTANT_CONSENT_VERSION = 2;
 
 const timestamp = z.instanceof(Timestamp);
 

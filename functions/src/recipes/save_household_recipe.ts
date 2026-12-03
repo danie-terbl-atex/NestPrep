@@ -2,6 +2,7 @@ import {
   FieldValue,
   Timestamp,
   type CollectionReference,
+  type DocumentData,
   type Firestore,
   type Transaction,
 } from 'firebase-admin/firestore';
@@ -50,7 +51,7 @@ export const saveHouseholdRecipe = onCall(
     let memberId: string | null = null;
     try {
       memberId = (await ownRecipeEditorIn(store, parsed.householdId, uid)).memberId;
-      return await saveRecipe(store, parsed, memberId);
+      return await saveOwnRecipe(store, objectStore(), parsed, memberId, new Date());
     } catch (error) {
       if (error instanceof HttpsError) logRefusal(parsed, memberId, error);
       throw error;
@@ -58,20 +59,38 @@ export const saveHouseholdRecipe = onCall(
   },
 );
 
-async function saveRecipe(
+/**
+ * Stages more writes on the save's own transaction once the recipe is staged
+ * — the assistant's activity line (assistants ADR-0005).
+ */
+export type AlsoInSave = (transaction: Transaction, created: boolean) => void;
+
+/**
+ * The body of `saveHouseholdRecipe` (recipes ADR-0007), shared with the
+ * assistants' `save_recipe` (assistants ADR-0007): public links only, every
+ * named photo already uploaded, then one transaction that refuses a twin
+ * (`alreadySaved`, naming it) and the 301st, writes the recipe with its
+ * allergens derived here and renames its linked meal; stray photos are tidied
+ * after. The caller has already decided who may save.
+ */
+export async function saveOwnRecipe(
   store: Firestore,
+  objects: ObjectStore,
   parsed: SaveHouseholdRecipeInput,
   memberId: string,
+  now: Date,
+  also?: AlsoInSave,
 ): Promise<SaveHouseholdRecipeResult> {
   const input = withPublicLinks(parsed);
-  const objects = objectStore();
   const kept = photoPaths(input);
   await requireEveryPhoto(objects, kept);
 
-  const created = await store.runTransaction((transaction) =>
-    writeRecipe(store, transaction, input, memberId),
-  );
-  await tidyPhotos(objects, input, kept);
+  const created = await store.runTransaction(async (transaction) => {
+    const made = await writeRecipe(store, transaction, input, memberId, now);
+    also?.(transaction, made);
+    return made;
+  });
+  await tidyRecipePhotos(objects, input.householdId, input.recipeId, kept);
 
   logger.info('household recipe saved', {
     householdId: input.householdId,
@@ -88,6 +107,41 @@ async function saveRecipe(
     appVersion: input.appVersion,
   });
   return { id: input.recipeId, allergens: allergensOfOwnRecipe(input), created };
+}
+
+/**
+ * Changes a saved `own` recipe from the copy read inside the transaction, so
+ * an edit or photo committed meanwhile is kept, and the photos stay as they
+ * are; nothing is tidied, since an upload still in flight is not yet named on
+ * the recipe. `rebase` refuses when the stored recipe may not be changed.
+ */
+export async function updateOwnRecipe(
+  store: Firestore,
+  householdId: string,
+  recipeId: string,
+  memberId: string,
+  now: Date,
+  rebase: (stored: DocumentData | undefined) => SaveHouseholdRecipeInput,
+  also?: AlsoInSave,
+): Promise<SaveHouseholdRecipeResult> {
+  const ref = householdRef(store, householdId).collection(HOUSEHOLD_RECIPES).doc(recipeId);
+  const input = await store.runTransaction(async (transaction) => {
+    const rebased = withPublicLinks(rebase((await transaction.get(ref)).data()));
+    await writeRecipe(store, transaction, rebased, memberId, now);
+    also?.(transaction, false);
+    return rebased;
+  });
+  logger.info('household recipe saved', {
+    householdId,
+    recipeId,
+    memberId,
+    origin: input.origin,
+    created: false,
+    deduped: false,
+    lines: input.ingredients.length,
+    steps: input.steps.length,
+  });
+  return { id: recipeId, allergens: allergensOfOwnRecipe(input), created: false };
 }
 
 function logRefusal(
@@ -145,6 +199,7 @@ async function writeRecipe(
   transaction: Transaction,
   input: SaveHouseholdRecipeInput,
   memberId: string,
+  now: Date,
 ): Promise<boolean> {
   const home = householdRef(store, input.householdId);
   const recipes = home.collection(HOUSEHOLD_RECIPES);
@@ -155,7 +210,7 @@ async function writeRecipe(
     throw refuseOwnRecipe('notOwnRecipe');
   }
   if (!existing.exists) {
-    const twin = await savedTwinOf(transaction, recipes, input);
+    const twin = await savedTwinOf(transaction, recipes, input, now);
     if (twin !== null) throw refuseOwnRecipe('alreadySaved', { recipeId: twin });
     // Inside the transaction, so two members adding the 300th at once can't both get through.
     const held = await transaction.get(recipes.where('source', '==', OWN_SOURCE).count());
@@ -181,6 +236,7 @@ async function savedTwinOf(
   transaction: Transaction,
   recipes: CollectionReference,
   input: SaveHouseholdRecipeInput,
+  now: Date,
 ): Promise<string | null> {
   const own = recipes.where('source', '==', OWN_SOURCE);
   if (input.sourceUrl !== null) {
@@ -190,7 +246,7 @@ async function savedTwinOf(
     ]);
     return found.flatMap(({ docs }) => docs)[0]?.id ?? null;
   }
-  const since = Date.now() - REPEAT_WINDOW_MS;
+  const since = now.getTime() - REPEAT_WINDOW_MS;
   const named = await transaction.get(own.where('nameKey', '==', normalisedName(input.name)));
   const recent = named.docs.find((doc) => {
     const createdAt: unknown = doc.get('createdAt');
@@ -199,22 +255,21 @@ async function savedTwinOf(
   return recent?.id ?? null;
 }
 
-async function tidyPhotos(
+/** Removes every photo object of the recipe that [kept] does not name, never failing. */
+export async function tidyRecipePhotos(
   objects: ObjectStore,
-  input: SaveHouseholdRecipeInput,
+  householdId: string,
+  recipeId: string,
   kept: readonly string[],
 ): Promise<void> {
   try {
-    const stored = await objects.list(
-      recipePhotoPrefix(input.householdId, input.recipeId),
-      TIDY_LOOKUP,
-    );
+    const stored = await objects.list(recipePhotoPrefix(householdId, recipeId), TIDY_LOOKUP);
     const stray = stored.map(({ name }) => name).filter((name) => !kept.includes(name));
     if (stray.length > 0) await objects.deleteObjects(stray);
   } catch (error) {
     // The recipe is saved, so this costs only stray files, which the next save removes.
     logger.warn('household recipe photos not tidied', {
-      householdId: input.householdId,
+      householdId,
       error: error instanceof Error ? error.name : 'unknown',
     });
   }

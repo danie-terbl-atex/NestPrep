@@ -1,9 +1,4 @@
-import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
-import { get as httpGet, type IncomingMessage } from 'node:http';
-import { get as httpsGet } from 'node:https';
-import { isIP, type LookupFunction } from 'node:net';
-
-import { isLoopbackAddress, isPrivateAddress } from '../../calendar_sync/link_guard';
+import { FetchRefused, guardedFetch } from '../../shared/guarded_fetch';
 
 /**
  * Fetches a client's metadata document (assistants ADR-0002) — a URL that
@@ -15,7 +10,7 @@ import { isLoopbackAddress, isPrivateAddress } from '../../calendar_sync/link_gu
  * refused outright — a client id names a domain, and Node connects to a
  * literal without any lookup to check — except loopback under the emulator
  * escape. No redirect is followed, the body stops at 5 KB, and the whole
- * fetch at 3 seconds.
+ * fetch at 3 seconds (`guardedFetch`, with no redirect allowed).
  */
 export type ClientDocumentFetch = (url: URL) => Promise<string>;
 
@@ -36,99 +31,18 @@ export interface ClientDocumentFetchOptions {
 }
 
 export function clientDocumentFetch(options: ClientDocumentFetchOptions): ClientDocumentFetch {
-  const timeoutMs = options.timeoutMs ?? CLIENT_DOCUMENT_TIMEOUT_MS;
-  const permitted = (address: string): boolean =>
-    !isPrivateAddress(address) || (options.allowLocal && isLoopbackAddress(address));
-
-  return (url) =>
-    new Promise((resolve, reject) => {
-      const fail = (reason: string): void => {
-        reject(new ClientDocumentUnavailable(reason));
-      };
-      const secure = url.protocol === 'https:';
-      if (!secure && !(options.allowLocal && url.protocol === 'http:')) {
-        fail('scheme');
-        return;
-      }
-      const literal = url.hostname.replace(/^\[|\]$/g, '');
-      if (isIP(literal) !== 0 && !(options.allowLocal && isLoopbackAddress(literal))) {
-        fail('address');
-        return;
-      }
-
-      const request = (secure ? httpsGet : httpGet)(
-        url,
-        {
-          lookup: checkedLookup(permitted),
-          headers: { Accept: 'application/json' },
-        },
-        (response) => {
-          readCapped(response).then(resolve, (error: unknown) => {
-            fail(error instanceof ClientDocumentUnavailable ? error.reason : 'read');
-          });
-        },
-      );
-      const timer = setTimeout(() => {
-        request.destroy(new ClientDocumentUnavailable('timeout'));
-      }, timeoutMs);
-      request.on('close', () => {
-        clearTimeout(timer);
-      });
-      request.on('error', (error) => {
-        fail(error instanceof ClientDocumentUnavailable ? error.reason : 'unreachable');
-      });
-    });
-}
-
-function readCapped(response: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (response.statusCode !== 200) {
-      response.resume();
-      reject(new ClientDocumentUnavailable(`status ${String(response.statusCode)}`));
-      return;
-    }
-    const chunks: Buffer[] = [];
-    let size = 0;
-    response.on('data', (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > CLIENT_DOCUMENT_MAX_BYTES) {
-        response.destroy();
-        reject(new ClientDocumentUnavailable('too large'));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    response.on('end', () => {
-      resolve(Buffer.concat(chunks).toString('utf8'));
-    });
-    response.on('error', () => {
-      reject(new ClientDocumentUnavailable('read'));
-    });
+  const fetch = guardedFetch({
+    allowLocal: options.allowLocal,
+    maxBytes: CLIENT_DOCUMENT_MAX_BYTES,
+    timeoutMs: options.timeoutMs ?? CLIENT_DOCUMENT_TIMEOUT_MS,
+    accept: 'application/json',
+    maxRedirects: 0,
   });
-}
-
-/**
- * A `lookup` for the socket that resolves every address and refuses the
- * connection unless all of them are permitted — answering in whichever shape
- * the caller asked for, since Node's happy-eyeballs connect asks for all.
- */
-function checkedLookup(permitted: (address: string) => boolean): LookupFunction {
-  return (hostname, options, callback) => {
-    dnsLookup(hostname, { all: true, verbatim: true }, (error, addresses: LookupAddress[]) => {
-      if (error !== null) {
-        callback(error, '', 0);
-        return;
-      }
-      const first = addresses[0];
-      if (first === undefined || !addresses.every((entry) => permitted(entry.address))) {
-        callback(new ClientDocumentUnavailable('address'), '', 0);
-        return;
-      }
-      if (options.all === true) {
-        callback(null, addresses);
-        return;
-      }
-      callback(null, first.address, first.family);
-    });
+  return async (url) => {
+    try {
+      return (await fetch(url)).bytes.toString('utf8');
+    } catch (error) {
+      throw new ClientDocumentUnavailable(error instanceof FetchRefused ? error.reason : 'read');
+    }
   };
 }

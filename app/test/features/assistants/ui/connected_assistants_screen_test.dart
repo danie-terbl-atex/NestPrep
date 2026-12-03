@@ -153,7 +153,9 @@ void main() {
               scopes: const ['lists:read', 'lists:write'],
               lastUsedAgo: null,
             ),
-            claudeConnection(),
+            claudeConnection(
+              scopes: [for (final scope in AssistantScope.values) scope.wire],
+            ),
           ])
           ..emitActivity([
             assistantActivity('a1'),

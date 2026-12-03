@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
-import { ASSISTANT_TOOLS } from '../../src/assistants/mcp/tools';
+import { ASSISTANT_TOOLS, toolNamed } from '../../src/assistants/mcp/tools';
 import {
   ORIGIN,
   SAM,
@@ -106,7 +106,10 @@ describe('a 2025-era client, which opens with initialize', () => {
         inputSchema: { type: string; additionalProperties?: boolean };
         outputSchema: { type: string };
       }[];
-      expect(tools.map((tool) => tool.name)).toEqual(EXPECTED_TOOLS);
+      expect(tools.map((tool) => tool.name)).toEqual(ASSISTANT_TOOLS.map((tool) => tool.name));
+      expect(tools.slice(0, EXPECTED_TOOLS.length).map((tool) => tool.name)).toEqual(
+        EXPECTED_TOOLS,
+      );
       for (const tool of tools) {
         expect(tool.title.length).toBeGreaterThan(0);
         expect(Object.keys(tool.annotations).sort()).toEqual([
@@ -170,6 +173,31 @@ describe('a 2026-07-28 client, which sends its version on every request', () => 
     expect(result?.['resultType']).toBe('complete');
   });
 
+  it('a connection made with the v1 scopes is still shown the v1 tools first, and nothing it was not granted', async () => {
+    const v1Scopes = [
+      'household:read',
+      'calendar:read',
+      'calendar:write',
+      'lists:read',
+      'lists:write',
+    ] as const;
+    const reply = await exchange(
+      acceptingOnly(TOKEN, principalFor(SAM, v1Scopes)),
+      signedIn(modern('tools/list')),
+    );
+    const listed = (rpc(reply).result as { tools: { name: string }[] }).tools.map(
+      (tool) => tool.name,
+    );
+    expect(listed.slice(0, EXPECTED_TOOLS.length)).toEqual(EXPECTED_TOOLS);
+    for (const name of listed) {
+      const tool = toolNamed(name);
+      expect(
+        tool !== undefined &&
+          (EXPECTED_TOOLS.includes(name) || v1Scopes.some((scope) => scope === tool.scope)),
+      ).toBe(true);
+    }
+  });
+
   it('tools/list is complete and cacheable, in the same order', async () => {
     const reply = await exchange(authenticate, signedIn(modern('tools/list')));
     const result = rpc(reply).result as {
@@ -178,7 +206,7 @@ describe('a 2026-07-28 client, which sends its version on every request', () => 
       ttlMs: number;
       cacheScope: string;
     };
-    expect(result.tools.map((tool) => tool.name)).toEqual(EXPECTED_TOOLS);
+    expect(result.tools.map((tool) => tool.name)).toEqual(ASSISTANT_TOOLS.map((tool) => tool.name));
     expect(result.resultType).toBe('complete');
     expect(typeof result.ttlMs).toBe('number');
     expect(result.cacheScope).toBe('private');

@@ -1,6 +1,8 @@
 import { Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
+
 import { ASSISTANT_WRITES } from '../../src/assistants/mcp/activity_log';
 import { EVENT_KEYS, EXCEPTION_KEYS } from '../../src/assistants/mcp/event_documents';
 import { ASSISTANT_TOOLS } from '../../src/assistants/mcp/tools';
@@ -37,6 +39,8 @@ import { adminDb, clearFirestore } from './emulator_harness';
  */
 
 const household = (): DocumentReference => adminDb().collection('households').doc(HOUSEHOLD);
+/** The ten v1 tools lead the table; later areas pin their own hints. */
+const V1_TOOL_COUNT = 10;
 const sam = principalFor(SAM);
 const pat = principalFor(PAT);
 
@@ -93,7 +97,7 @@ describe('get_household', () => {
       ],
       connection: {
         assistant: 'claude',
-        may: ['household:read', 'calendar:read', 'calendar:write', 'lists:read', 'lists:write'],
+        may: [...ASSISTANT_SCOPES],
       },
     });
   });
@@ -758,9 +762,10 @@ describe('delete_event', () => {
   });
 
   it('is marked destructive, as is every change that can overwrite or cut short what was there', () => {
-    const destructive = ASSISTANT_TOOLS.filter((tool) => tool.annotations.destructiveHint).map(
-      (tool) => tool.name,
-    );
+    const v1Tools = ASSISTANT_TOOLS.slice(0, V1_TOOL_COUNT);
+    const destructive = v1Tools
+      .filter((tool) => tool.annotations.destructiveHint)
+      .map((tool) => tool.name);
     expect(destructive).toEqual([
       'update_event',
       'delete_event',
