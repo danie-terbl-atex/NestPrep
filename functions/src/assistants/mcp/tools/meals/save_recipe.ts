@@ -223,6 +223,15 @@ function newRecipeDefaults(args: Input): Record<string, unknown> {
   };
 }
 
+function fromScratch(
+  args: Input,
+  householdId: string,
+  recipeId: string,
+): SaveHouseholdRecipeInput {
+  const fresh = newRecipeDefaults(args);
+  return parsedRecipe({ ...fresh, ...changesOf(args, fresh), householdId, recipeId });
+}
+
 function parsedRecipe(candidate: Record<string, unknown>): SaveHouseholdRecipeInput {
   const parsed = saveHouseholdRecipeInput.safeParse(candidate);
   if (parsed.success) return parsed.data;
@@ -296,15 +305,9 @@ export function saveRecipeTool(
           recipeId,
         });
       };
-      const fresh = newRecipeDefaults(args);
       const recipe =
         args.recipe_id === undefined
-          ? parsedRecipe({
-              ...fresh,
-              ...changesOf(args, fresh),
-              householdId: principal.householdId,
-              recipeId,
-            })
+          ? fromScratch(args, principal.householdId, recipeId)
           : rebase((await recipes.doc(recipeId).get()).data());
       await consumeWriteAllowance(store, principal, now);
 

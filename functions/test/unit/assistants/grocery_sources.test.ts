@@ -67,10 +67,14 @@ describe('grocerySourceOf', () => {
 
 describe('toToolListItem', () => {
   it('adds the note, the source and whether a product was picked, and nothing of the product', () => {
-    const item = toToolListItem('homeCare-p1', {
-      ...planned(RUNNING_LOW),
-      productMatch: { retailer: 'checkers', productId: 'x', priceCents: 3499 },
-    });
+    const item = toToolListItem(
+      'homeCare-p1',
+      {
+        ...planned(RUNNING_LOW),
+        productMatch: { retailer: 'checkers', productId: 'x', priceCents: 3499 },
+      },
+      true,
+    );
     expect(item).toMatchObject({
       source_note: RUNNING_LOW,
       source: 'pantry',
@@ -81,7 +85,25 @@ describe('toToolListItem', () => {
 
   it('a typed item has no note or source, and no product until one is picked', () => {
     expect(
-      toToolListItem('a', { name: 'Milk', addedBy: 'm-sam', sourceKey: null, sourceNote: 'stale' }),
+      toToolListItem(
+        'a',
+        { name: 'Milk', addedBy: 'm-sam', sourceKey: null, sourceNote: 'stale' },
+        true,
+      ),
     ).toMatchObject({ source_note: null, source: null, has_product_match: false });
+  });
+
+  it('says nothing of the stock tracker to a connection not given home care', () => {
+    expect(toToolListItem('homeCare-p1', planned(RUNNING_LOW), false)).toMatchObject({
+      source_note: null,
+      source: null,
+    });
+    expect(
+      toToolListItem('a', planned(`For Tuesday dinner · ${RUNNING_LOW}`), false),
+    ).toMatchObject({ source_note: null, source: 'plan' });
+    expect(toToolListItem('a', planned('For 5 lunches'), false)).toMatchObject({
+      source_note: 'For 5 lunches',
+      source: 'lunch',
+    });
   });
 });

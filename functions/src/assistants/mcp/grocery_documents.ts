@@ -151,11 +151,22 @@ export const toolGroceryListItem = toolGroceryItem.extend({
 });
 export type ToolGroceryListItem = z.infer<typeof toolGroceryListItem>;
 
-export function toToolListItem(id: string, item: StoredGroceryItem): ToolGroceryListItem {
+/**
+ * [seesPantry] is whether the connection was given home care: without it, an
+ * item's link to the stock tracker is left out, as v1 consent promised.
+ */
+export function toToolListItem(
+  id: string,
+  item: StoredGroceryItem,
+  seesPantry: boolean,
+): ToolGroceryListItem {
+  const source = grocerySourceOf(id, item);
+  const note = isPlanned(item) ? (item.sourceNote ?? null) : null;
+  const hidden = !seesPantry && (source === 'pantry' || (note?.includes(RUNNING_LOW) ?? false));
   return {
     ...toToolItem(id, item),
-    source_note: isPlanned(item) ? (item.sourceNote ?? null) : null,
-    source: grocerySourceOf(id, item),
+    source_note: hidden ? null : note,
+    source: !seesPantry && source === 'pantry' ? null : source,
     has_product_match: item.productMatch !== undefined && item.productMatch !== null,
   };
 }

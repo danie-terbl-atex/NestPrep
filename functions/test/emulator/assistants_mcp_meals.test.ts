@@ -1,6 +1,7 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import type { AssistantScope } from '../../src/assistants/assistant_scopes';
 import { GROCERY_ITEM_KEYS } from '../../src/assistants/mcp/grocery_documents';
@@ -236,6 +237,23 @@ const NEW_RECIPE = {
 };
 
 describe('save_recipe', () => {
+  it('an update keeps the photos as stored and removes no file another call is saving', async () => {
+    const inFlight = `households/${HOUSEHOLD}/recipePhotos/${OWN_ID}/0123456789abcdef0123-card.jpg`;
+    objects = new FakeObjects([...OWN_COVER, inFlight]);
+    const before = await data(`recipes/${OWN_ID}`);
+    await saveRecipe().run(
+      adminDb(),
+      sam,
+      saveRecipe().input.parse({ recipe_id: OWN_ID, servings: 6 }),
+      NOW,
+    );
+    const after = await data(`recipes/${OWN_ID}`);
+    expect(after?.['servings']).toBe(6);
+    expect(after?.['photo']).toEqual(before?.['photo']);
+    expect(after?.['gallery']).toEqual(before?.['gallery']);
+    expect([...objects.objects.keys()].sort()).toEqual([...OWN_COVER, inFlight].sort());
+  });
+
   it('saves a new own recipe in the shape the callable writes, the allergens worked out here', async () => {
     const answer = await saveRecipe().run(
       adminDb(),
@@ -415,6 +433,26 @@ describe('save_recipe', () => {
 
 describe('add_recipe_photo', () => {
   const IMAGE = 'https://cdn.example.com/soup.jpg';
+
+  it('leaves a photo another call is still saving, and the cover in place, when adding to the gallery', async () => {
+    const inFlight = `households/${HOUSEHOLD}/recipePhotos/${OWN_ID}/0123456789abcdef0123-hero.jpg`;
+    objects = new FakeObjects([...OWN_COVER, inFlight]);
+    const tool = addRecipePhotoTool({
+      objects: () => objects,
+      fetchImage: servingImage(await aJpeg()),
+    });
+    await tool.run(
+      adminDb(),
+      sam,
+      tool.input.parse({ recipe_id: OWN_ID, image_url: IMAGE, as: 'gallery', credit: '  ' }),
+      NOW,
+    );
+    expect([...objects.objects.keys()]).toEqual(expect.arrayContaining([...OWN_COVER, inFlight]));
+    const gallery = z
+      .array(z.object({ credit: z.string().nullable() }))
+      .parse((await data(`recipes/${OWN_ID}`))?.['gallery']);
+    expect(gallery[0]?.credit).not.toBe('');
+  });
 
   it('replaces the cover with the app’s two JPEGs, stamped with the member’s uid, and tidies the old one', async () => {
     const asked: string[] = [];

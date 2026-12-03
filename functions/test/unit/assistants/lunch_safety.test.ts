@@ -180,33 +180,50 @@ describe('dislikes are named, never refused', () => {
 describe('what a read or a refusal says', () => {
   it('the first conflict of a box copy or the library item now', () => {
     const rules = rulesFor({ allergies: { milk: {} } });
-    expect(childVerdict(rules, [plain('Wrap', []), plain('Wrap', ['milk'])])).toEqual({
+    expect(childVerdict(rules, [plain('Wrap', []), plain('Wrap', ['milk'])], true)).toEqual({
       safe_for_child: false,
       unsafe_reason: 'allergen',
       unsafe_allergen: 'milk',
     });
-    expect(childVerdict(rules, [plain('Apple', []), undefined])).toEqual({
+    expect(childVerdict(rules, [plain('Apple', []), undefined], true)).toEqual({
       safe_for_child: true,
+      unsafe_reason: null,
+      unsafe_allergen: null,
+    });
+    expect(childVerdict(rules, [plain('Wrap', ['milk'])], false)).toEqual({
+      safe_for_child: false,
       unsafe_reason: null,
       unsafe_allergen: null,
     });
   });
 
   it('names the item and the allergen, never the rest of the allergy list or the free text', () => {
-    const sentence = conflictSentence('PB sandwich', 'Emma', {
-      reason: 'allergen',
-      allergen: 'peanut',
-    });
+    const sentence = conflictSentence(
+      'PB sandwich',
+      'Emma',
+      { reason: 'allergen', allergen: 'peanut' },
+      true,
+    );
     expect(sentence).toBe(
       '"PB sandwich" may contain peanut, which must stay out of Emma\'s lunch box.',
     );
-    const other = conflictSentence('Kiwi slices', 'Emma', {
-      reason: 'other_allergy',
-      allergen: null,
-    });
+    const other = conflictSentence(
+      'Kiwi slices',
+      'Emma',
+      { reason: 'other_allergy', allergen: null },
+      true,
+    );
     expect(other).not.toMatch(/kiwi\b(?! slices)/i);
-    expect(conflictSentence('Bar', '', { reason: 'allergens_unknown', allergen: null })).toMatch(
-      /this child/,
+    expect(
+      conflictSentence('Bar', '', { reason: 'allergens_unknown', allergen: null }, true),
+    ).toMatch(/this child/);
+  });
+
+  it('without allergies, names the item and nothing of why', () => {
+    expect(
+      conflictSentence('PB sandwich', 'Emma', { reason: 'allergen', allergen: 'peanut' }, false),
+    ).toBe(
+      '"PB sandwich" is not safe for Emma\'s lunch box. Choose another item, or check it in the NestPrep app.',
     );
   });
 });

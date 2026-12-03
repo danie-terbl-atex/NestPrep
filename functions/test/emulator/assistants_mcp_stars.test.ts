@@ -1,6 +1,7 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { ASSISTANT_SCOPES, type AssistantScope } from '../../src/assistants/assistant_scopes';
 import type { AssistantPrincipal } from '../../src/assistants/principal';
@@ -893,6 +894,90 @@ describe('delete_kid_routine', () => {
     await expect(
       deleteKidRoutine.run(adminDb(), readOnly, { routine_id: BEDTIME }, NOW),
     ).rejects.toMatchObject({ kind: 'insufficientScope' });
+  });
+});
+
+describe('save_kid_routine keeps what it cannot or need not change', () => {
+  it('never gives a new step the id of one just removed, so an old tick cannot mark it done', async () => {
+    const answer = await saveKidRoutine.run(
+      adminDb(),
+      sam,
+      saveKidRoutine.input.parse({
+        routine_id: MORNING,
+        steps: [{ id: 's1', title: 'Brush teeth' }, { title: 'Feed the dog' }],
+      }),
+      NOW,
+    );
+    expect(answer.routine.steps.map((step) => step.id)).toEqual(['s1', 's3']);
+  });
+
+  it('keeps parts this build cannot read when a step is renamed, and will not rewrite them', async () => {
+    const unreadable = [{ id: 'p1', picture: 'swim', weekdays: [3] }];
+    const ref = household().collection('kidRoutines').doc(MORNING);
+    const steps = z.array(z.record(z.string(), z.unknown())).parse((await ref.get()).get('steps'));
+    await ref.update({
+      steps: steps.map((step) => (step['id'] === 's2' ? { ...step, parts: unreadable } : step)),
+    });
+    await saveKidRoutine.run(
+      adminDb(),
+      sam,
+      saveKidRoutine.input.parse({
+        routine_id: MORNING,
+        steps: [
+          { id: 's1', title: 'Brush teeth well' },
+          { id: 's2', title: 'Pack bag' },
+        ],
+      }),
+      NOW,
+    );
+    const after = z.array(z.record(z.string(), z.unknown())).parse((await ref.get()).get('steps'));
+    expect(after.find((step) => step['id'] === 's2')?.['parts']).toEqual(unreadable);
+    await expect(
+      saveKidRoutine.run(
+        adminDb(),
+        sam,
+        saveKidRoutine.input.parse({
+          routine_id: MORNING,
+          steps: [{ id: 's2', title: 'Pack bag', parts: [{ text: 'Lunch box' }] }],
+        }),
+        NOW,
+      ),
+    ).rejects.toMatchObject({ kind: 'conflict', reason: 'partsUnreadable' });
+  });
+});
+
+describe('tick_kid_routine_steps after the routine moved', () => {
+  it('unticks a day the routine no longer runs on, but never ticks one', async () => {
+    await household()
+      .collection('kidRoutines')
+      .doc(MORNING)
+      .update({ recurrence: { frequency: 'weekly', interval: 1, weekdays: [6], until: null } });
+    await expect(
+      tickKidRoutineSteps.run(
+        adminDb(),
+        sam,
+        tickKidRoutineSteps.input.parse({
+          routine_id: MORNING,
+          member_id: EMMA,
+          steps: ['s1'],
+          done: false,
+        }),
+        NOW,
+      ),
+    ).resolves.toMatchObject({ done_step_ids: [] });
+    await expect(
+      tickKidRoutineSteps.run(
+        adminDb(),
+        sam,
+        tickKidRoutineSteps.input.parse({
+          routine_id: MORNING,
+          member_id: EMMA,
+          steps: ['s1'],
+          done: true,
+        }),
+        NOW,
+      ),
+    ).rejects.toMatchObject({ kind: 'badRequest', reason: 'notAnOccurrence' });
   });
 });
 

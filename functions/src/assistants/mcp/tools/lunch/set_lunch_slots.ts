@@ -30,7 +30,7 @@ import {
   type LunchSlotName,
   type StoredLunchItem,
 } from './lunch_documents';
-import { conflictSentence, isDislikedBy, lunchConflictFor } from './lunch_safety';
+import { conflictSentence, isDislikedBy, lunchConflictFor, showsWhyUnsafe } from './lunch_safety';
 
 /** Every compartment of a school week. */
 const WEEK_SLOTS = 25;
@@ -160,7 +160,7 @@ export const setLunchSlots: AssistantTool<typeof input, typeof output> = {
   name: 'set_lunch_slots',
   title: 'Plan lunch box compartments',
   description:
-    "Plans one child's NestPrep school lunch boxes for a week (Monday 1 to Friday 5). Either send picks — each a day, a compartment (main, fruit, veg, snack, treat) and a library item_id from list_lunch_items for that compartment, or null to empty it — or send favourite_id and days to pack one of the child's go-to boxes into those whole days (compartments the go-to box leaves empty are emptied, as in the app). Every item is checked against the child's allergies, nut-free rules (an allergy, their diet or their school) and allergens nobody recorded: if anything is not safe the whole call is refused, nothing is written, and the answer names the item and the allergen. A filled compartment that gets a different item is overwritten and listed in replaced: confirm with the member before replacing what is planned. child_id is a child's member id from get_household; week is YYYY-Www or any YYYY-MM-DD in it, and defaults to this week.",
+    "Plans one child's NestPrep school lunch boxes for a week (Monday 1 to Friday 5). Either send picks — each a day, a compartment (main, fruit, veg, snack, treat) and a library item_id from list_lunch_items for that compartment, or null to empty it — or send favourite_id and days to pack one of the child's go-to boxes into those whole days (compartments the go-to box leaves empty are emptied, as in the app). Every item is checked against the child's allergies, nut-free rules (an allergy, their diet or their school) and allergens nobody recorded: if anything is not safe the whole call is refused, nothing is written, and the answer names the item (and the allergen, when this connection was given allergies). A filled compartment that gets a different item is overwritten and listed in replaced: confirm with the member before replacing what is planned. child_id is a child's member id from get_household; week is YYYY-Www or any YYYY-MM-DD in it, and defaults to this week.",
   scope: 'lunch:write',
   annotations: {
     readOnlyHint: false,
@@ -266,7 +266,9 @@ export const setLunchSlots: AssistantTool<typeof input, typeof output> = {
         }
         const conflict = lunchConflictFor(child.rules, item);
         if (conflict !== null)
-          conflicts.add(conflictSentence(item.name, child.firstName, conflict));
+          conflicts.add(
+            conflictSentence(item.name, child.firstName, conflict, showsWhyUnsafe(principal)),
+          );
         return {
           ...pick,
           after: {

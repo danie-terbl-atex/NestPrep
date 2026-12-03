@@ -6,7 +6,7 @@ import { claimedMemberIdOf } from '../household/membership';
 import { levelNow } from '../household/shift_window';
 import { APP_CONFIG, readFlag } from '../shared/feature_flags';
 import { entitlementRef, isPremiumAt } from '../subscriptions/subscription_documents';
-import { SCOPE_NEEDS, type AssistantScope } from './assistant_scopes';
+import { SCOPE_NEEDS, type AssistantScope, type ScopeNeed } from './assistant_scopes';
 import { AssistantRefusal, type AssistantPrincipal } from './principal';
 
 /** `appConfig/assistants.enabled: false` stops every assistant call at once. */
@@ -24,6 +24,37 @@ export interface AssistantMember {
 }
 
 const LEVEL_RANK: Record<Level, number> = { none: 0, own: 1, view: 2, edit: 3 };
+
+/**
+ * The area level the rules' `levelIn` would give the member right now
+ * (shift-aware), at least [need]'s; for a tool whose data the rules gate on a
+ * second area besides its scope's.
+ */
+export async function requireLevel(
+  store: Firestore,
+  principal: AssistantPrincipal,
+  member: Pick<AssistantMember, 'role' | 'household'>,
+  need: ScopeNeed,
+  now: Date,
+): Promise<void> {
+  if (need.area === null) return;
+  const level = await levelNow(store, {
+    householdId: principal.householdId,
+    householdData: member.household,
+    uid: principal.uid,
+    role: member.role,
+    storedGrant: member.household.access?.[principal.uid],
+    area: need.area,
+    now,
+  });
+  if (LEVEL_RANK[level] < LEVEL_RANK[need.level]) {
+    throw new AssistantRefusal(
+      'forbidden',
+      'noAccess',
+      'You do not have access to that in NestPrep.',
+    );
+  }
+}
 
 /**
  * The one check every assistant tool makes before it reads or writes
@@ -90,25 +121,7 @@ export async function requireAccess(
     );
   }
 
-  const need = SCOPE_NEEDS[scope];
-  if (need.area !== null) {
-    const level = await levelNow(store, {
-      householdId: principal.householdId,
-      householdData: household,
-      uid: principal.uid,
-      role,
-      storedGrant: household.access?.[principal.uid],
-      area: need.area,
-      now,
-    });
-    if (LEVEL_RANK[level] < LEVEL_RANK[need.level]) {
-      throw new AssistantRefusal(
-        'forbidden',
-        'noAccess',
-        'You do not have access to that in NestPrep.',
-      );
-    }
-  }
+  await requireLevel(store, principal, { role, household }, SCOPE_NEEDS[scope], now);
 
   const memberId = await claimedMemberIdOf(
     store,

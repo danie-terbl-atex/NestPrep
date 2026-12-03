@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { AssistantPrincipal } from '../../../principal';
+
 import { exclusionFor, hasAnyAllergy } from '../../../../plan_week/child_exclusion';
 import {
   isAllergen,
@@ -57,10 +59,22 @@ export const safetyFields = {
   unsafe_allergen: z.string().nullable(),
 };
 
-/** The first conflict any of [candidates] has — a box's copy and the library item as it is now. */
+/**
+ * Whether a connection may be told why a thing is unsafe: which allergen, or
+ * that the child has an allergy at all, is for one given `allergies:read`.
+ */
+export function showsWhyUnsafe(principal: AssistantPrincipal): boolean {
+  return principal.scopes.includes('allergies:read');
+}
+
+/**
+ * The first conflict any of [candidates] has — a box's copy and the library
+ * item as it is now; without [showsWhy], only that there is one.
+ */
 export function childVerdict(
   rules: ChildFoodRules,
   candidates: readonly (LunchCandidate | undefined)[],
+  showsWhy: boolean,
 ): {
   safe_for_child: boolean;
   unsafe_reason: LunchConflict['reason'] | null;
@@ -72,8 +86,8 @@ export function childVerdict(
     if (conflict !== null) {
       return {
         safe_for_child: false,
-        unsafe_reason: conflict.reason,
-        unsafe_allergen: conflict.allergen,
+        unsafe_reason: showsWhy ? conflict.reason : null,
+        unsafe_allergen: showsWhy ? conflict.allergen : null,
       };
     }
   }
@@ -101,8 +115,12 @@ export function conflictSentence(
   itemName: string,
   childName: string,
   conflict: LunchConflict,
+  showsWhy: boolean,
 ): string {
   const child = childName === '' ? 'this child' : childName;
+  if (!showsWhy) {
+    return `"${itemName}" is not safe for ${child}'s lunch box. Choose another item, or check it in the NestPrep app.`;
+  }
   switch (conflict.reason) {
     case 'allergen':
       return `"${itemName}" may contain ${ALLERGEN_WORDS[conflict.allergen]}, which must stay out of ${child}'s lunch box.`;

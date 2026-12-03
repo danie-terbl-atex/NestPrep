@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 import { daysBetween } from '../../../../calendar_sync/zoned_time';
 import { SIDES } from '../../../../coparent/schedule_schema';
-import { requireAccess } from '../../../assistant_access';
+import { requireAccess, requireLevel } from '../../../assistant_access';
+import { SCOPE_NEEDS } from '../../../assistant_scopes';
 import { AssistantRefusal } from '../../../principal';
 import type { AssistantTool } from '../../tool';
 import { EVENT_WINDOW_DAYS, calendarDate, timeOf } from '../../validators';
@@ -75,7 +76,8 @@ export const getCustody: AssistantTool<typeof input, typeof output> = {
   input,
   output,
   run: async (store, principal, { from, to }, now) => {
-    await requireAccess(store, principal, 'people:read', now);
+    const member = await requireAccess(store, principal, 'people:read', now);
+    await requireLevel(store, principal, member, SCOPE_NEEDS['calendar:read'], now);
     const span = daysBetween(from, to);
     if (span < 0 || span >= EVENT_WINDOW_DAYS) {
       throw new AssistantRefusal(

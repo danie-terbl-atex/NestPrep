@@ -193,7 +193,7 @@ describe('get_grocery_list', () => {
   it('is what is still to buy by default, everything with include_bought', async () => {
     await givenItem('milk', { name: 'Milk', addedBy: PAT.member, quantity: '2 L' });
     await givenItem('eggs', { name: 'Eggs', addedBy: PAT.member, bought: true });
-    const unbought = await getGroceryList.run(adminDb(), sam, { include_bought: false }, NOW);
+    const unbought = await getGroceryList.run(adminDb(), sam, getGroceryList.input.parse({}), NOW);
     expect(unbought.items).toEqual([
       {
         id: 'milk',
@@ -203,12 +203,14 @@ describe('get_grocery_list', () => {
         added_by: PAT.member,
         added_via: null,
         from_plans: false,
-        source_note: null,
-        source: null,
-        has_product_match: false,
       },
     ]);
-    const all = await getGroceryList.run(adminDb(), sam, { include_bought: true }, NOW);
+    const all = await getGroceryList.run(
+      adminDb(),
+      sam,
+      getGroceryList.input.parse({ include_bought: true }),
+      NOW,
+    );
     expect(all.items.map((listed) => listed.id).sort()).toEqual(['eggs', 'milk']);
   });
 });

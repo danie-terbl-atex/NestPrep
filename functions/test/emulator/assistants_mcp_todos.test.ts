@@ -66,6 +66,22 @@ const NEW_TASK = {
   confirm_duplicate: false,
 } as const;
 
+async function givenClaim(completionId: string, status: 'pending' | 'awarded'): Promise<void> {
+  const [taskId, occurrenceDate] = completionId.split('_');
+  await household()
+    .collection('pointClaims')
+    .doc(completionId)
+    .set({
+      memberId: EMMA,
+      taskId,
+      occurrenceDate,
+      title: 'Make your bed',
+      points: 2,
+      status,
+      round: 0,
+    });
+}
+
 beforeEach(async () => {
   await clearFirestore();
   await givenTheOakStreetNest();
@@ -524,8 +540,9 @@ describe('complete_task', () => {
     expect(await activity()).toHaveLength(1);
   });
 
-  it('done: false deletes the completion and says the stars go back; nothing to untick changes nothing', async () => {
+  it('done: false deletes the completion and says the stars given go back; nothing to untick changes nothing', async () => {
     await givenCompletion('make-bed', TODAY, SAM.member, EMMA);
+    await givenClaim(`make-bed_${TODAY}`, 'awarded');
     await expect(
       completeTask.run(adminDb(), pat, { task_id: 'make-bed', date: TODAY, done: false }, NOW),
     ).resolves.toMatchObject({ done: false, changed: true, stars: 2 });
@@ -533,6 +550,47 @@ describe('complete_task', () => {
     await expect(
       completeTask.run(adminDb(), pat, { task_id: 'make-bed', date: TODAY, done: false }, NOW),
     ).resolves.toMatchObject({ changed: false });
+  });
+
+  it('an untick of a chore still waiting for its check says no stars go back', async () => {
+    await givenCompletion('make-bed', TODAY, EMMA, EMMA);
+    await givenClaim(`make-bed_${TODAY}`, 'pending');
+    await expect(
+      completeTask.run(adminDb(), sam, { task_id: 'make-bed', date: TODAY, done: false }, NOW),
+    ).resolves.toMatchObject({ changed: true, stars: 0 });
+  });
+
+  it('unticks a day the schedule has since moved off, but never ticks one', async () => {
+    await givenCompletion('bins', '2026-10-27', SAM.member, SAM.member);
+    await household()
+      .collection('tasks')
+      .doc('bins')
+      .update({ recurrence: { frequency: 'weekly', interval: 1, weekdays: [4], until: null } });
+    await expect(
+      completeTask.run(adminDb(), sam, { task_id: 'bins', date: '2026-10-27', done: false }, NOW),
+    ).resolves.toMatchObject({ changed: true });
+    await expect(
+      completeTask.run(adminDb(), sam, { ...tick, task_id: 'bins', date: '2026-10-27' }, NOW),
+    ).rejects.toMatchObject({ kind: 'badRequest', reason: 'notAnOccurrence' });
+  });
+
+  it('a completion it cannot read is not overwritten by a tick', async () => {
+    await household()
+      .collection('taskCompletions')
+      .doc(`make-bed_${TODAY}`)
+      .set({ taskId: 'make-bed', occurrenceDate: TODAY });
+    await expect(
+      completeTask.run(
+        adminDb(),
+        sam,
+        { ...tick, task_id: 'make-bed', date: TODAY, for_member_id: EMMA },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ kind: 'conflict', reason: 'alreadyDone' });
+    expect(await stored('taskCompletions', `make-bed_${TODAY}`)).toEqual({
+      taskId: 'make-bed',
+      occurrenceDate: TODAY,
+    });
   });
 
   it('refuses the future, more than 7 days back, and a day it does not happen', async () => {

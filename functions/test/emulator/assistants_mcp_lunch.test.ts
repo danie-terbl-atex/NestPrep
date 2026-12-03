@@ -18,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
 import { ASSISTANT_ACTIVITY } from '../../src/assistants/connections/connection_documents';
 import { getLunchWeek } from '../../src/assistants/mcp/tools/lunch/get_lunch_week';
 import { listLunchItems } from '../../src/assistants/mcp/tools/lunch/list_lunch_items';
@@ -210,6 +211,15 @@ describe('get_lunch_week', () => {
     ).toBe('badWeek');
   });
 
+  it('refuses a child whose allergies hold a code this server does not know', async () => {
+    await household()
+      .collection('familyProfiles')
+      .doc(EMMA)
+      .update({ 'allergies.mustard': { severity: 'severe' } });
+    const refusal = await refusalOf(getLunchWeek.run(adminDb(), sam, { child_id: EMMA }, NOW));
+    expect([refusal.kind, refusal.reason]).toEqual(['conflict', 'foodRulesUnreadable']);
+  });
+
   it('refuses rather than reading food rules it cannot parse as none', async () => {
     const refusal = await refusalOf(getLunchWeek.run(adminDb(), sam, { child_id: ODD }, NOW));
     expect([refusal.kind, refusal.reason]).toEqual(['conflict', 'foodRulesUnreadable']);
@@ -280,6 +290,42 @@ describe('list_lunch_items', () => {
         unsafe_allergen: null,
       },
     ]);
+  });
+
+  it('without allergies, says an item is unsafe but never why', async () => {
+    const noAllergies = principalFor(
+      SAM,
+      ASSISTANT_SCOPES.filter((scope) => scope !== 'allergies:read'),
+    );
+    const { items, favourites } = await listLunchItems.run(
+      adminDb(),
+      noAllergies,
+      { child_id: MIA },
+      NOW,
+    );
+    for (const item of [...items, ...favourites]) {
+      expect(item).toMatchObject({ unsafe_reason: null, unsafe_allergen: null });
+    }
+    expect(items.find((item) => item.id === 'trail')?.safe_for_child).toBe(false);
+    const week = await getLunchWeek.run(
+      adminDb(),
+      noAllergies,
+      { child_id: EMMA, week: WEEK },
+      NOW,
+    );
+    for (const slot of week.days.flatMap((day) => day.slots)) {
+      expect(slot).toMatchObject({ unsafe_reason: null, unsafe_allergen: null });
+    }
+    const refusal = await refusalOf(
+      setLunchSlots.run(
+        adminDb(),
+        noAllergies,
+        { child_id: EMMA, week: WEEK, picks: [{ day: 3, slot: 'main', item_id: 'cheese' }] },
+        NOW,
+      ),
+    );
+    expect([refusal.kind, refusal.reason]).toEqual(['conflict', 'notSafeForChild']);
+    expect(refusal.message).not.toMatch(/milk|allerg|nut/i);
   });
 
   it('a nut-free school rules both nuts out, and a favourite holding one is flagged', async () => {
