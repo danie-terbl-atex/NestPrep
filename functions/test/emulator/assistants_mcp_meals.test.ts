@@ -81,7 +81,13 @@ async function activity(): Promise<{ tool: string; kind: string; id: string; mem
       id: String(doc.get('target.id')),
       memberId: String(doc.get('memberId')),
     }))
-    .sort((a, b) => `${a.tool}${a.kind}${a.id}`.localeCompare(`${b.tool}${b.kind}${b.id}`));
+    .sort((a, b) => {
+      const left = [a.tool, a.kind, a.id];
+      const right = [b.tool, b.kind, b.id];
+      const at = left.findIndex((part, index) => part !== right[index]);
+      if (at === -1) return 0;
+      return (left[at] ?? '') < (right[at] ?? '') ? -1 : 1;
+    });
 }
 
 async function data(path: string): Promise<Record<string, unknown> | undefined> {

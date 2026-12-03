@@ -72,6 +72,7 @@ const VALID_ARGS: Record<string, unknown> = {
   list_people: {},
   explain_access: {},
   update_member_profile: { member_id: 'm-emma', grade: 'Grade 3' },
+  get_day: { date: '2026-10-29' },
   get_custody: { from: '2026-10-29', to: '2026-11-04' },
   search_recipes: {},
   get_recipe: { recipe_id: 'missing' },

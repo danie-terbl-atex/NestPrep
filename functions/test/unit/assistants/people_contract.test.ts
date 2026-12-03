@@ -132,6 +132,7 @@ describe('the help, people and calendar tools', () => {
       ['list_people', 'people:read', true, false, true],
       ['explain_access', 'people:read', true, false, true],
       ['update_member_profile', 'people:write', false, true, true],
+      ['get_day', 'calendar:read', true, false, true],
       ['get_custody', 'people:read', true, false, true],
     ]);
   });

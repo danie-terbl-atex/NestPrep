@@ -11,12 +11,21 @@ import { getHomeCareDay } from '../home_care/get_home_care_day';
 import { listEvents } from '../list_events';
 import { getLunchWeek } from '../lunch/get_lunch_week';
 import { getMealPlan } from '../meals/get_meal_plan';
-import { getNannySchedule } from '../nanny/get_nanny_schedule';
+import { getNannySchedule } from '../nanny/nanny_schedule';
 import { readMembers } from '../people/member_documents';
 import { listTasks } from '../todos/list_tasks';
 
-/** Refusals a section may answer with and the day still be told; anything else ends the call. */
-const SECTION_REFUSALS: readonly string[] = ['forbidden', 'notFound', 'badRequest'];
+/** Refusals that end the whole call, as they would any tool's; any other leaves one section out. */
+const CALL_REFUSALS: readonly string[] = [
+  'invalidToken',
+  'insufficientScope',
+  'switchedOff',
+  'rateLimited',
+];
+
+function isSectionRefusal(error: unknown): error is AssistantRefusal {
+  return error instanceof AssistantRefusal && !CALL_REFUSALS.includes(error.kind);
+}
 
 const SECTIONS = ['family', 'tasks', 'meals', 'lunch', 'home_care', 'nanny'] as const;
 type Section = (typeof SECTIONS)[number];
@@ -54,7 +63,8 @@ const NEEDS: Record<Section, AssistantScope> = {
   nanny: 'nanny:read',
 };
 
-const NOT_GRANTED = 'This connection was not given that area. The member can reconnect to allow it.';
+const NOT_GRANTED =
+  'This connection was not given that area. The member can reconnect to allow it.';
 
 /**
  * Runs one section's own tool, which makes its own access check. A section
@@ -74,7 +84,7 @@ async function section<T>(
   try {
     return await read();
   } catch (error) {
-    if (error instanceof AssistantRefusal && SECTION_REFUSALS.includes(error.kind)) {
+    if (isSectionRefusal(error)) {
       leftOut.push({ section: name, reason: error.message });
       return undefined;
     }
@@ -93,7 +103,11 @@ async function readLunch(
   );
   const weeks = [];
   for (const kid of kids) {
-    weeks.push(await getLunchWeek.run(store, principal, { child_id: kid.id, week: date }, now));
+    try {
+      weeks.push(await getLunchWeek.run(store, principal, { child_id: kid.id, week: date }, now));
+    } catch (error) {
+      if (!isSectionRefusal(error)) throw error;
+    }
   }
   return weeks;
 }
