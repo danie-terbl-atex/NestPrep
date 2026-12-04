@@ -223,7 +223,9 @@ const saveInput = z.strictObject({
     .describe('A short name: "Kitchen every day". Required for a new routine.'),
   room_id: documentId
     .optional()
-    .describe('The room, a room id from get_home_care_day. Required for a new routine.'),
+    .describe(
+      'The room, a room id from list_rooms (add_rooms if it is missing). Required for a new routine.',
+    ),
   helper_id: documentId
     .optional()
     .describe(
@@ -367,7 +369,7 @@ export const saveCleaningRoutine: AssistantTool<typeof saveInput, typeof saveOut
   name: 'save_cleaning_routine',
   title: 'Add or change a room routine',
   description:
-    'Adds a room routine to NestPrep home care, or changes one (pass routine_id and only what changes). A routine is a recurring checklist for one room (room ids from get_home_care_day) and one helper (a member id with home-care access): its cadence (daily = Monday to Friday, weekly = the first day\'s weekday, deepClean = monthly) sets how it repeats unless recurrence is given; first_date is YYYY-MM-DD. items replace the whole checklist: keep an item by its id. Write items plainly and briefly ("Wipe the counters"): NestPrep translates them into the helper\'s language.',
+    'Adds a room routine to NestPrep home care, or changes one (pass routine_id and only what changes). A routine is a recurring checklist for one room (room ids from list_rooms; add_rooms first if the room is missing) and one helper (a member id with home-care access): its cadence (daily = Monday to Friday, weekly = the first day\'s weekday, deepClean = monthly) sets how it repeats unless recurrence is given; first_date is YYYY-MM-DD. items replace the whole checklist: keep an item by its id. Write items plainly and briefly ("Wipe the counters"): NestPrep translates them into the helper\'s language.',
   scope: 'homecare:write',
   annotations: {
     readOnlyHint: false,

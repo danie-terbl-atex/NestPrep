@@ -195,7 +195,7 @@ export const listCleaningJobs: AssistantTool<typeof listInput, typeof listOutput
 
 const createInput = z.strictObject({
   title: jobTitle.describe('What to clean, short and plain: "Clean the oven".'),
-  room_id: documentId.describe('The room, a room id from get_home_care_day.'),
+  room_id: documentId.describe('The room, a room id from list_rooms (add_rooms if it is missing).'),
   helper_id: documentId.describe(
     'Who does it: a member id (get_household) of someone who helps in the home.',
   ),
@@ -276,7 +276,7 @@ export function createCleaningJobWith(
   const tool: AssistantTool<typeof createInput, typeof createOutput> = {
     name: 'create_cleaning_job',
     title: 'Give a cleaning job',
-    description: `Gives a helper a cleaning job in NestPrep home care, as the member this connection belongs to: a title, the room (room ids from get_home_care_day), the helper (a member id from get_household of someone with home-care access), the due day (YYYY-MM-DD in the household time zone), the steps in order, and optionally a note and products (ids from list_home_products). ${PLAIN_TEXT} No photo can be attached: the job shows a plain card where the app's spot photo would be, and the helper hands it in from the app. The same title for the same helper on the same day is refused as possible_duplicate unless the member confirms. Returns the job.`,
+    description: `Gives a helper a cleaning job in NestPrep home care, as the member this connection belongs to: a title, the room (room ids from list_rooms; add_rooms first if the room is missing), the helper (a member id from get_household of someone with home-care access), the due day (YYYY-MM-DD in the household time zone), the steps in order, and optionally a note and products (ids from list_home_products). ${PLAIN_TEXT} No photo can be attached: the job shows a plain card where the app's spot photo would be, and the helper hands it in from the app. The same title for the same helper on the same day is refused as possible_duplicate unless the member confirms. Returns the job.`,
     scope: 'homecare:write',
     annotations: {
       readOnlyHint: false,
@@ -388,7 +388,7 @@ export const createCleaningJob = createCleaningJobWith(objectStore);
 const updateInput = z.strictObject({
   job_id: jobId,
   title: jobTitle.optional(),
-  room_id: documentId.optional().describe('Move it to this room (get_home_care_day).'),
+  room_id: documentId.optional().describe('Move it to this room (list_rooms).'),
   helper_id: documentId.optional().describe('Give it to this helper instead (a member id).'),
   due_date: calendarDate.optional().describe('The new due day, YYYY-MM-DD.'),
   note: jobNote.nullable().optional().describe('The new note; null or "" removes it.'),

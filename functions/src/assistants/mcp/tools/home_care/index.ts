@@ -15,10 +15,15 @@ import {
 import { getHomeCareDay } from './get_home_care_day';
 import { listHelperShifts } from './helper_shifts';
 import { listHomeProducts, setProductStock } from './home_products';
+import { addRooms, deleteRoom, listRooms, updateRoom } from './rooms';
 
 /** Home care's tools, in the spec's order (assistants ADR-0007). */
 export const HOME_CARE_TOOLS: readonly ListedTool[] = [
   listed(getHomeCareDay),
+  listed(listRooms),
+  listed(addRooms),
+  listed(updateRoom),
+  listed(deleteRoom),
   listed(listCleaningJobs),
   listed(createCleaningJob),
   listed(updateCleaningJob),

@@ -79,7 +79,7 @@ abstract final class AssistantsCopy {
     AssistantScope.lunchRead => 'See lunch boxes',
     AssistantScope.lunchWrite => 'Plan and pack lunch boxes',
     AssistantScope.homeCareRead => 'See cleaning jobs, routines and stock',
-    AssistantScope.homeCareWrite => 'Add and check cleaning jobs and routines',
+    AssistantScope.homeCareWrite => 'Set up rooms, and add and check cleaning jobs',
     AssistantScope.nannyRead => 'See the nanny schedule and setup',
     AssistantScope.nannyWrite => 'Change the nanny checklists',
   };
@@ -125,6 +125,9 @@ abstract final class AssistantsCopy {
     'delete_cleaning_routine' => 'Removed a cleaning routine',
     'tick_cleaning_routine' => 'Ticked off cleaning',
     'set_product_stock' => 'Updated stock',
+    'add_rooms' => 'Added rooms',
+    'update_room' => 'Changed a room',
+    'delete_room' => 'Removed a room',
     'set_nanny_checklist' => 'Changed a nanny checklist',
     _ => 'Made a change',
   };

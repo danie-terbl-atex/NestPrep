@@ -107,7 +107,7 @@ export async function requireRoom(
   throw new AssistantRefusal(
     'badRequest',
     'unknownRoom',
-    'There is no room with that id. Use a room id from get_home_care_day.',
+    'There is no room with that id. Use a room id from list_rooms.',
   );
 }
 

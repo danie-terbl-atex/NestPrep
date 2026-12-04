@@ -33,6 +33,9 @@ export const JOB_PRODUCT_LIMIT = 20;
 export const STEP_TEXT_LIMIT = 120;
 export const ROUTINE_NAME_LIMIT = 60;
 export const ROUTINE_ITEM_LIMIT = 30;
+export const ROOM_NAME_LIMIT = 60;
+/** The app's `HomeCareLibraryRepository.roomLimit`: it shows no more rooms than these. */
+export const ROOM_LIMIT = 60;
 
 /** The app's own read bounds (`CleaningJobRepository.jobLimit`, `eventLimit`). */
 export const JOB_READ_LIMIT = 200;
@@ -127,6 +130,26 @@ export const ROUTINE_TICK_KEYS = [
   'updatedBy',
   'updatedAt',
 ] as const;
+
+export const ROOM_KINDS = [
+  'kitchen',
+  'lounge',
+  'dining',
+  'bedroom',
+  'kidsRoom',
+  'bathroom',
+  'laundry',
+  'office',
+  'outside',
+  'garage',
+  'other',
+] as const;
+
+/** Every key a new room carries — `HomeCareRoom.toJson` and the rules' create list. */
+export const ROOM_CREATE_KEYS = ['name', 'kind', 'createdBy', 'createdAt'] as const;
+
+/** What a room edit may move — the rules' update list. */
+export const ROOM_EDITABLE_KEYS = ['name', 'kind'] as const;
 
 export const PRODUCT_STOCK_KEYS = ['stock', 'stockChangedBy', 'stockChangedAt'] as const;
 

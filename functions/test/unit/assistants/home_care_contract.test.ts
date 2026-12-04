@@ -14,6 +14,11 @@ import {
   JOB_SEND_BACK_KEYS,
   JOB_STATUSES,
   PRODUCT_STOCK_KEYS,
+  ROOM_CREATE_KEYS,
+  ROOM_EDITABLE_KEYS,
+  ROOM_KINDS,
+  ROOM_LIMIT,
+  ROOM_NAME_LIMIT,
   ROUTINE_CADENCES,
   ROUTINE_CREATE_KEYS,
   ROUTINE_EDITABLE_KEYS,
@@ -24,6 +29,7 @@ import {
   dartEnum,
   dartFromJsonKeys,
   dartToJsonKeys,
+  readRepo,
   rulesEnum,
   rulesList,
 } from './home_care_sources';
@@ -45,6 +51,7 @@ const PHOTO_DART = `${MODEL}/job_photo.g.dart`;
 const ROUTINE_DART = `${MODEL}/routine/room_routine.g.dart`;
 const TICK_DART = `${MODEL}/routine/routine_tick.g.dart`;
 const PRODUCT_DART = `${MODEL}/home_care_product.g.dart`;
+const ROOM_DART = `${MODEL}/home_care_room.g.dart`;
 const HOME_CARE_RULES = 'rules/firestore/household/home_care.rules';
 const ROUTINE_RULES = 'rules/firestore/household/home_care_routines.rules';
 
@@ -152,5 +159,34 @@ describe("a product's stock", () => {
   it("is one of the app's and the rules' levels", () => {
     expect(dartEnum(`${MODEL}/stock_level.dart`, 'StockLevel')).toEqual([...STOCK_LEVELS]);
     expect(rulesEnum(HOME_CARE_RULES, 'request.resource.data.stock in')).toEqual([...STOCK_LEVELS]);
+  });
+});
+
+describe('a room', () => {
+  it("is created with every key HomeCareRoom.toJson writes and the rules' create list", () => {
+    expect(sorted(dartToJsonKeys(ROOM_DART, 'HomeCareRoom'))).toEqual(sorted(ROOM_CREATE_KEYS));
+    expect(sorted(rulesList(HOME_CARE_RULES, 'match /homeCareRooms/{roomId}', 'hasOnly'))).toEqual(
+      sorted(ROOM_CREATE_KEYS),
+    );
+  });
+
+  it("is changed only within the rules' update list", () => {
+    expect(
+      sorted(rulesList(HOME_CARE_RULES, 'match /homeCareRooms/{roomId}', 'onlyChanged')),
+    ).toEqual(sorted(ROOM_EDITABLE_KEYS));
+  });
+
+  it("has only the app's and the rules' kinds, and the rules' name length", () => {
+    expect(dartEnum(`${MODEL}/room_kind.dart`, 'RoomKind')).toEqual([...ROOM_KINDS]);
+    expect(rulesEnum(HOME_CARE_RULES, 'function homeCareIsRoomKind')).toEqual([...ROOM_KINDS]);
+    expect(readRepo(HOME_CARE_RULES)).toContain(
+      `homeCareIsName(request.resource.data.name, ${String(ROOM_NAME_LIMIT)})`,
+    );
+  });
+
+  it('is never one more than the app shows', () => {
+    expect(readRepo('app/lib/features/home_care/data/home_care_library_repository.dart')).toContain(
+      `static const roomLimit = ${String(ROOM_LIMIT)};`,
+    );
   });
 });

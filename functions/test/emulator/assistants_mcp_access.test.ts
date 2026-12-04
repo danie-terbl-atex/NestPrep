@@ -85,6 +85,10 @@ const VALID_ARGS: Record<string, unknown> = {
   clear_meal_slot: { date: '2026-11-02', slot: 'dinner' },
   add_recipe_to_grocery_list: { recipe_id: 'missing' },
   get_home_care_day: {},
+  list_rooms: {},
+  add_rooms: { rooms: [{ name: 'Den', kind: 'other' }] },
+  update_room: { room_id: 'missing', name: 'Den' },
+  delete_room: { room_id: 'missing' },
   list_cleaning_jobs: {},
   create_cleaning_job: {
     title: 'Clean the oven',
