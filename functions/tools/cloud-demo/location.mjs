@@ -1,6 +1,6 @@
 /**
  * The family map (live-location ADR-0003 to ADR-0007): three places, three
- * people sharing — Naledi always and at home, Pieter always and driving, Gran
+ * people sharing — Anika always and at home, Pieter always and driving, Gran
  * for an hour — and Pieter's day so far as one trail document. No place events
  * are seeded: each one would push to the demo family's real phones. Coordinates are an invented spot in Johannesburg's northern suburbs.
  */

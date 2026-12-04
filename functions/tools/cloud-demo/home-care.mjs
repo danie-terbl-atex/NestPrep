@@ -1,7 +1,7 @@
 /**
  * Home care (home-care ADR-0001 onward): the rooms, the cleaning products
  * with their stock (the bleach running low, which the `addLowStockToGroceries`
- * trigger puts on the list), three jobs for Thandi — one to do, one waiting
+ * trigger puts on the list), three jobs for Maria — one to do, one waiting
  * for review with before and after photos, one approved — and her room
  * routines with this week's ticks. Each job's events walk its status honestly,
  * because the app reads the revision off them.
@@ -17,8 +17,8 @@ const ROOMS = [
   ['lounge', 'Lounge', 'lounge'],
   ['main-bathroom', 'Main bathroom', 'bathroom'],
   ['kids-bathroom', "Kids' bathroom", 'bathroom'],
-  ['lerato-room', "Lerato's room", 'kidsRoom'],
-  ['boys-room', "Sipho and Zoë's room", 'kidsRoom'],
+  ['lerato-room', "Emma's room", 'kidsRoom'],
+  ['boys-room', "Ruben and Zoë's room", 'kidsRoom'],
   ['laundry', 'Laundry', 'laundry'],
   ['garden', 'Garden and stoep', 'outside'],
 ];

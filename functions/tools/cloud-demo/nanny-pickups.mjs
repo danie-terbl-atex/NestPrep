@@ -1,8 +1,8 @@
 /**
  * Who collects the children (nanny-hub pickups): the two people besides the
- * family who may, the weekly school run per child and weekday — Lindiwe most
+ * family who may, the weekly school run per child and weekday — Lize most
  * days, Ouma on Wednesdays, the lift club on Fridays — and Thursday's change,
- * Dad fetching Lerato from swimming.
+ * Dad fetching Emma from swimming.
  */
 import { minuteOf, writeAll } from './context.mjs';
 import { WHO } from './cast.mjs';
@@ -12,7 +12,7 @@ const { mom, dad, gran, nanny, lerato, sipho } = WHO;
 const PICKUP_PEOPLE = [
   [
     'zanele',
-    'Zanele Dube',
+    'Carla du Toit',
     'Lift club',
     'Drives a silver Toyota Avanza.',
     '+27 82 555 0110',
@@ -22,7 +22,7 @@ const PICKUP_PEOPLE = [
     'mr-naidoo',
     'Mr Naidoo',
     'Swimming coach',
-    'May walk Lerato to the gate after swimming.',
+    'May walk Emma to the gate after swimming.',
     null,
     [lerato],
   ],
@@ -85,7 +85,7 @@ export async function seedNannyPickups(ctx) {
       personId: null,
       memberId: dad,
       atMinute: minuteOf('16:30'),
-      note: 'Dad fetches from swimming — Lindiwe goes straight home with the little ones.',
+      note: 'Dad fetches from swimming — Lize goes straight home with the little ones.',
       updatedBy: mom,
       updatedAt: ago(2),
     },

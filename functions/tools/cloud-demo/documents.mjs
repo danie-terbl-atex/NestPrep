@@ -1,7 +1,7 @@
 /**
  * Documents (documents ADR-0001 onward): household folders with a few small
  * generated files in Storage, and personal vaults — one passport expiring
- * soon — with the nanny granted Sipho's and Zoë's. Every file is made here,
+ * soon — with the nanny granted Ruben's and Zoë's. Every file is made here,
  * stamped DEMO, and stored where the app looks for it with the uploader's
  * uid in its metadata, as the Storage rules require.
  */
@@ -77,7 +77,7 @@ const HOUSEHOLD = [
     'school',
     'Planetarium tour letter',
     'png',
-    ['school', 'Lerato'],
+    ['school', 'Emma'],
     null,
     mom,
     AMBER,
@@ -87,7 +87,7 @@ const HOUSEHOLD = [
     'school',
     'Oakwood Primary — October newsletter',
     'pdf',
-    ['school', 'Sipho'],
+    ['school', 'Ruben'],
     null,
     mom,
     ['Spring term dates', 'Civvies day on Friday', 'Reminder: Oakwood is a nut-free school'],
@@ -129,7 +129,7 @@ const VAULT = [
     ['ID'],
     null,
     mom,
-    ['Unabridged birth certificate (demo)', 'Lerato Botha'],
+    ['Unabridged birth certificate (demo)', 'Emma Botha'],
   ],
   [
     'epipen-sipho',

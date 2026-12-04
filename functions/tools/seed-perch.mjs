@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Gives Mia of the seeded demo household a day worth showing on a Perch: two
- * chores (one a parent checks), an event, tonight's dinner and two rewards.
+ * chores (one a parent checks), a bedtime routine ready by 20:00, an event today
+ * and one tomorrow, tonight's dinner and two rewards.
  * Emulator only, against a running suite; safe to run again.
  *
  *     node tools/seed-perch.mjs
@@ -52,6 +53,39 @@ await home
     createdBy: 'sam',
   });
 await home
+  .collection('events')
+  .doc('perch-park')
+  .set({
+    title: 'Playdate at the park',
+    date: addDays(today, 1),
+    startMinute: 10 * 60,
+    endMinute: 12 * 60,
+    recurrence: null,
+    memberIds: ['mia'],
+    createdBy: 'sam',
+  });
+const step = (id, title, picture) => ({ id, title, picture, parts: [] });
+await home
+  .collection('kidRoutines')
+  .doc('perch-bedtime')
+  .set({
+    name: 'Bedtime',
+    slot: 'bedtime',
+    kidIds: ['mia'],
+    firstDate: today,
+    recurrence: { frequency: 'weekly', interval: 1, weekdays: [1, 2, 3, 4, 5, 6, 7], until: null },
+    finishBy: 20 * 60,
+    points: 2,
+    steps: [
+      step('s1', 'Bath time', 'take-bath'),
+      step('s2', 'Pyjamas on', 'put-on-pyjamas'),
+      step('s3', 'Brush teeth', 'brush-teeth'),
+      step('s4', 'Story time', 'bedtime-story'),
+      step('s5', 'Lights off', 'lights-off'),
+    ],
+    createdBy: 'sam',
+  });
+await home
   .collection('meals')
   .doc('perch-pasta')
   .set({ name: 'Spaghetti bolognese', nameKey: 'spaghetti bolognese' });
@@ -62,9 +96,9 @@ await home
 await home
   .collection('rewards')
   .doc('perch-park')
-  .set({ title: 'Trip to the park', cost: 10, icon: 'tree' });
+  .set({ title: 'Trip to the park', cost: 10, icon: 'outing' });
 await home
   .collection('rewards')
   .doc('perch-movie')
-  .set({ title: 'Movie night', cost: 25, icon: 'film' });
+  .set({ title: 'Movie night', cost: 25, icon: 'movie' });
 console.log(`seeded Mia's Perch day for ${today}`);

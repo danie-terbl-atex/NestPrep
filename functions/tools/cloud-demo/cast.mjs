@@ -25,7 +25,7 @@ const PEOPLE = [
     uid: 'demo-parent',
     loginKey: 'PARENT',
     email: 'parent@nestprep.test',
-    displayName: 'Naledi Botha',
+    displayName: 'Anika Botha',
     memberId: 'naledi',
     role: 'admin',
     color: 'teal',
@@ -60,7 +60,7 @@ const PEOPLE = [
     uid: 'demo-helper',
     loginKey: 'HELPER',
     email: 'helper@nestprep.test',
-    displayName: 'Thandi Mokoena',
+    displayName: 'Maria Jacobs',
     memberId: 'thandi',
     role: 'helper',
     color: 'amber',
@@ -74,7 +74,7 @@ const PEOPLE = [
     uid: 'demo-nanny',
     loginKey: 'NANNY',
     email: 'nanny@nestprep.test',
-    displayName: 'Lindiwe Nkosi',
+    displayName: 'Lize Nel',
     memberId: 'lindiwe',
     role: 'carer',
     color: 'mint',
@@ -93,7 +93,7 @@ const SCHOOLS = [
 const CHILDREN = [
   {
     memberId: 'lerato',
-    displayName: 'Lerato',
+    displayName: 'Emma',
     color: 'violet',
     birthday: '2017-05-12',
     profile: {
@@ -108,7 +108,7 @@ const CHILDREN = [
   },
   {
     memberId: 'sipho',
-    displayName: 'Sipho',
+    displayName: 'Ruben',
     color: 'sky',
     // Six next Tuesday: the party is on the calendar.
     birthday: '2020-10-06',

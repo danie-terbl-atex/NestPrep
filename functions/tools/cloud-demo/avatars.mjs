@@ -23,8 +23,8 @@ const NO_PHOTOS = { list: async () => [] };
 const { mom, dad, gran, lerato, sipho, zoe } = WHO;
 
 /**
- * Who looks like what: Lerato a fledgling in the flower crown she bought,
- * Zoë still an egg, and Naledi grown, in glasses.
+ * Who looks like what: Emma a fledgling in the flower crown she bought,
+ * Zoë still an egg, and Anika grown, in glasses.
  */
 export const CLOUD_LOOKS = {
   chosenBy: mom,
@@ -104,7 +104,7 @@ export async function seedLooks(store, householdId, plan) {
   return `avatars: purchases ${summary(bought)}; looks ${summary(mirrored)}`;
 }
 
-/** After `seedStars`, so Lerato has the stars for her crown and the kids their stages. */
+/** After `seedStars`, so Emma has the stars for her crown and the kids their stages. */
 export async function seedAvatars(ctx) {
   return seedLooks(ctx.store, ctx.cast.householdId, CLOUD_LOOKS);
 }

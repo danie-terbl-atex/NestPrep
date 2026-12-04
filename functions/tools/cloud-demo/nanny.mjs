@@ -1,7 +1,7 @@
 /**
  * The nanny hub (nanny-hub ADR-0001 onward): a card per child, who to call,
  * the emergency sheet, the house guide and rules, the five checklists, two
- * house codes, and tonight's booking for Lindiwe with its pass. The finished
+ * house codes, and tonight's booking for Lize with its pass. The finished
  * shifts are `nanny-shifts.mjs`, pickups `nanny-pickups.mjs`.
  */
 import { minuteOf, writeAll } from './context.mjs';
@@ -45,7 +45,7 @@ const CARDS = {
 };
 
 const CONTACTS = [
-  ['Naledi (mom)', 'parent', '+27 82 555 0101', null],
+  ['Anika (mom)', 'parent', '+27 82 555 0101', null],
   ['Pieter (dad)', 'parent', '+27 83 555 0102', 'In Cape Town next Tuesday and Wednesday.'],
   ['Ouma Elsa', 'backup', '+27 72 555 0103', 'Lives five minutes away.'],
   ['Dr Pillay — paediatrician', 'doctor', '+27 11 555 0104', 'Rosebank rooms.'],
@@ -182,7 +182,7 @@ export async function seedNanny(ctx) {
       carerMemberId: nanny,
       startsAt: at(day(12), '12:30'),
       endsAt: at(day(12), '17:30'),
-      note: "Extra hands for Sipho's party.",
+      note: "Extra hands for Ruben's party.",
       createdBy: mom,
       createdAt: at(day(-1), '19:00'),
     },

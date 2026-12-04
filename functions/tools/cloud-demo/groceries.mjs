@@ -41,8 +41,8 @@ const PLANNED = [
   ['Avocado', '×2', 'For Saturday dinner'],
   ['Whole chicken', '×1', 'For Sunday lunch'],
   ['Butternut', '×3', 'For Sunday lunch + Sunday dinner'],
-  ['Naartjies', null, 'For 3 of Lerato’s lunches'],
-  ['Biltong', null, 'For 4 lunches (Lerato, Sipho)'],
+  ['Naartjies', null, 'For 3 of Emma’s lunches'],
+  ['Biltong', null, 'For 4 lunches (Emma, Ruben)'],
 ];
 
 const slug = (key) => key.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');

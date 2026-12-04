@@ -16,7 +16,7 @@ export const FREE_CAST = {
     {
       uid: 'free-parent',
       email: 'free-parent@nestprep.test',
-      displayName: 'Ayanda Dlamini',
+      displayName: 'Jana van Wyk',
       memberId: FREE_WHO.mom,
       role: 'admin',
       color: 'teal',
@@ -25,7 +25,7 @@ export const FREE_CAST = {
     {
       uid: 'free-partner',
       email: 'free-partner@nestprep.test',
-      displayName: 'Thabo Dlamini',
+      displayName: 'Johan van Wyk',
       memberId: FREE_WHO.dad,
       role: 'parent',
       color: 'indigo',

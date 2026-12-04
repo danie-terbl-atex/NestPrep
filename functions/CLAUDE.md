@@ -406,7 +406,9 @@ frame's tests parse a byte-identical copy and the app's resolve the same looks
   `app/demo_logins.json`. It needs application-default credentials **with a quota project**
   (`GOOGLE_CLOUD_QUOTA_PROJECT=nestprep-643b7`), or Identity Toolkit refuses. A reseed never sets an
   existing account's password (that signs every phone out) unless passed `-- --reset-password`.
-  It refuses an address another uid holds and any id not starting `demo-`. A new feature's demo
+  It refuses an address another uid holds and any id not starting `demo-`. It leaves prod's switches
+  in `appConfig/flags` as they are and adds `demo-oak-street` to `onForHouseholds` for flags still off
+  for everyone (`perch`); it writes each child's routines (`cloud-demo/kid-routines.mjs`). A new feature's demo
   documents go in `tools/cloud-demo/` (foundation ADR-0019).
 - `tools/` is plain Node, not part of the TypeScript program, so ESLint's type-aware rules are off
   for it — see `eslint.config.mjs`.

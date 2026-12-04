@@ -54,7 +54,7 @@ export const PEOPLE = [
   {
     uid: 'seed-helper',
     email: 'helper@nestprep.test',
-    displayName: 'Thandi Helper',
+    displayName: 'Maria Helper',
     memberId: 'thandi',
     role: 'helper',
     color: 'amber',

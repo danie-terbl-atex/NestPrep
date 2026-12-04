@@ -2,9 +2,9 @@
  * The lunch box (lunch-box ADR-0001 onward): the starter library plus two
  * family favourites, last week's and this week's boxes for both school
  * children with thumbs up and down on the days gone, go-to boxes, what was
- * packed, and a day of options for Lerato to choose from (the prep ticks,
+ * packed, and a day of options for Emma to choose from (the prep ticks,
  * prices, budget and pantry are `lunch-stock.mjs`). Every pick is checked against the
- * child's allergies (and Sipho's nut-free school) before it is written.
+ * child's allergies (and Ruben's nut-free school) before it is written.
  */
 import { isoWeekOf, weekdayOf, writeAll } from './context.mjs';
 import { WHO } from './cast.mjs';
@@ -197,7 +197,7 @@ export async function seedLunch(ctx) {
     ]);
   }
 
-  // Kid picks: Lerato chooses tomorrow's main and fruit; Sipho already chose Friday's snack.
+  // Kid picks: Emma chooses tomorrow's main and fruit; Ruben already chose Friday's snack.
   const options = (child, slotKey, keys) => [slotKey, keys.map((key) => pick(child, key))];
   docs.push([
     col('lunchChoices').doc(`${lerato}_${thisWeek}`),

@@ -1,5 +1,5 @@
 /**
- * Two finished shifts for Lindiwe, the day before yesterday and yesterday:
+ * Two finished shifts for Lize, the day before yesterday and yesterday:
  * the handover log (a meal, a nap, the asthma pump, a bumped knee), a photo
  * from the park, the checklists ticked, and the summary worked out by
  * `summariseShift` — the same code `endNannyShift` runs. The summaries and
@@ -27,9 +27,9 @@ const SHIFTS = [
     '12:15',
     '18:30',
     [
-      ['meal', '13:20', 'Sipho ate all his sandwich and the grapes.', null, [sipho]],
+      ['meal', '13:20', 'Ruben ate all his sandwich and the grapes.', null, [sipho]],
       ['nap', '13:05', 'Zoë down for a nap, slept till 14:30.', null, [zoe]],
-      ['note', '15:40', 'Lerato finished her reading log.', null, [lerato]],
+      ['note', '15:40', 'Emma finished her reading log.', null, [lerato]],
       ['mood', '17:00', null, 'happy', [sipho, zoe]],
     ],
     'Easy afternoon. Everyone fed and bathed.',
@@ -46,7 +46,7 @@ const SHIFTS = [
       [
         'medicine',
         '16:10',
-        'Lerato wheezy after swimming — two puffs of the blue pump, fine after.',
+        'Emma wheezy after swimming — two puffs of the blue pump, fine after.',
         null,
         [lerato],
       ],
@@ -54,13 +54,13 @@ const SHIFTS = [
       [
         'incident',
         '17:05',
-        'Sipho bumped his knee on the jungle gym. Ice and a plaster, no tears for long.',
+        'Ruben bumped his knee on the jungle gym. Ice and a plaster, no tears for long.',
         'upset',
         [sipho],
       ],
       ['mood', '18:00', null, 'tired', [lerato, sipho, zoe]],
     ],
-    'Busy one. Lerato used her pump once (see log). Sipho has a plaster on his left knee.',
+    'Busy one. Emma used her pump once (see log). Ruben has a plaster on his left knee.',
   ],
 ];
 

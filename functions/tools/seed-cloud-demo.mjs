@@ -4,8 +4,9 @@
  * five accounts under fixed `demo-` uids, and *The Oak Street Nest* they
  * share, filled with a lived-in fortnight around the week it runs in —
  * calendar, to-dos and stars, meals, lunch boxes, groceries, documents,
- * home care, the nanny hub and the inbox. It also turns every V2 flag on in
- * `appConfig/flags`, which Daniel accepted for release builds.
+ * home care, the nanny hub, children's routines and the inbox. It leaves the
+ * switches in `appConfig/flags` as prod has them, and lists the demo household
+ * in `onForHouseholds` for flags still off for everyone (Perch).
  *
  * Every write is to the demo household, the demo users or `appConfig/flags`;
  * Daniel's real household is in the same project and nothing here reads or
@@ -23,7 +24,9 @@
  * out everywhere). Prints counts and addresses only, never the password
  * (ENG-18).
  */
-import { CLOUD_CAST } from './cloud-demo/cast.mjs';
+import { createRequire } from 'node:module';
+
+import { CLOUD_CAST, HOUSEHOLD_ID } from './cloud-demo/cast.mjs';
 import { seedAccount } from './cloud-demo/accounts.mjs';
 import { connect, demoPassword } from './cloud-demo/admin.mjs';
 import { createContext } from './cloud-demo/context.mjs';
@@ -33,6 +36,7 @@ import { seedDocuments } from './cloud-demo/documents.mjs';
 import { seedGroceries } from './cloud-demo/groceries.mjs';
 import { seedHealth } from './cloud-demo/health.mjs';
 import { seedHomeCare } from './cloud-demo/home-care.mjs';
+import { seedKidRoutines } from './cloud-demo/kid-routines.mjs';
 import { seedLunch } from './cloud-demo/lunch.mjs';
 import { seedLocation } from './cloud-demo/location.mjs';
 import { seedLunchStock } from './cloud-demo/lunch-stock.mjs';
@@ -45,6 +49,9 @@ import { seedStars } from './cloud-demo/stars.mjs';
 import { seedTodos } from './cloud-demo/todos.mjs';
 import { seedDemoHousehold } from './demo-household.mjs';
 
+const { FieldValue } = createRequire(import.meta.url)('firebase-admin/firestore');
+const DEMO_ONLY_FLAGS = ['perch'];
+
 const password = demoPassword();
 const { target, store, auth, bucket } = connect();
 console.log(`seeding the demo family into ${target}\n`);
@@ -54,7 +61,19 @@ const resetPassword = process.argv.includes('--reset-password');
 for (const person of CLOUD_CAST.people) {
   console.log(await seedAccount(auth, person, { password, resetPassword }));
 }
-console.log(await seedDemoHousehold(store, CLOUD_CAST));
+console.log(await seedDemoHousehold(store, CLOUD_CAST, { flags: false }));
+await store
+  .collection('appConfig')
+  .doc('flags')
+  .set(
+    {
+      onForHouseholds: Object.fromEntries(
+        DEMO_ONLY_FLAGS.map((flag) => [flag, FieldValue.arrayUnion(HOUSEHOLD_ID)]),
+      ),
+    },
+    { merge: true },
+  );
+console.log(`flags: left as they are; ${DEMO_ONLY_FLAGS.join(', ')} on for ${HOUSEHOLD_ID}`);
 
 const ctx = createContext({ store, bucket, cast: CLOUD_CAST });
 console.log(`the week of ${ctx.monday}, today ${ctx.today}`);
@@ -63,6 +82,7 @@ for (const part of [
   seedCalendar,
   seedTodos,
   seedStars,
+  seedKidRoutines,
   seedAvatars,
   seedMeals,
   seedLunch,
