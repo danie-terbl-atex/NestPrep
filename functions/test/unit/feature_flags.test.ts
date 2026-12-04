@@ -28,6 +28,29 @@ describe('a V2 switch on the server', () => {
   });
 });
 
+describe('a switch left unset, for the households listed for it', () => {
+  const stored = { onForHouseholds: { perch: ['demo-home'] } };
+
+  it('is on for a listed household in the cloud, and off for any other', () => {
+    expect(flagIsOn(stored, 'perch', false, 'demo-home')).toBe(true);
+    expect(flagIsOn(stored, 'perch', false, 'other-home')).toBe(false);
+    expect(flagIsOn(stored, 'perch', false)).toBe(false);
+  });
+
+  it('never beats what the document says for everyone', () => {
+    expect(flagIsOn({ ...stored, perch: false }, 'perch', false, 'demo-home')).toBe(false);
+    expect(flagIsOn({ ...stored, perch: true }, 'perch', false, 'other-home')).toBe(true);
+  });
+
+  it('lists one flag only, and ignores a list that is not a list of ids', () => {
+    expect(flagIsOn(stored, 'documentShareLinks', false, 'demo-home')).toBe(false);
+    expect(flagIsOn({ onForHouseholds: { perch: 'demo-home' } }, 'perch', false, 'demo-home')).toBe(
+      false,
+    );
+    expect(flagIsOn({ onForHouseholds: ['demo-home'] }, 'perch', false, 'demo-home')).toBe(false);
+  });
+});
+
 describe('the switches are named the same on both sides', () => {
   it('every server flag is a field of the app enum, and the other way round', () => {
     const dart = readFileSync(

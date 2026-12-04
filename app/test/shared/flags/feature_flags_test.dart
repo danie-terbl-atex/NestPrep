@@ -49,6 +49,33 @@ void main() {
       expect(flags.isOn(FeatureFlag.documentOfflineCopies), isFalse);
     });
 
+    test('an unset flag is on for the households listed for it, and only '
+        'them', () {
+      final flags = FeatureFlags.fromFields(
+        {
+          'onForHouseholds': {
+            'perch': ['demo-home', 7],
+          },
+        },
+        defaultOn: true,
+        holdsBackWaiting: true,
+      );
+      expect(flags.isOnFor(FeatureFlag.perch, 'demo-home'), isTrue);
+      expect(flags.isOnFor(FeatureFlag.perch, 'other-home'), isFalse);
+      expect(flags.isOn(FeatureFlag.perch), isFalse);
+      expect(flags.isOnFor(FeatureFlag.referralRewards, 'demo-home'), isFalse);
+    });
+
+    test("the document's own word for a flag beats its household list", () {
+      final off = FeatureFlags.fromFields({
+        'perch': false,
+        'onForHouseholds': {
+          'perch': ['demo-home'],
+        },
+      }, defaultOn: true);
+      expect(off.isOnFor(FeatureFlag.perch, 'demo-home'), isFalse);
+    });
+
     test('every flag names the field that switches it', () {
       expect(FeatureFlag.values.map((flag) => flag.field).toSet(), {
         'documentShareLinks',

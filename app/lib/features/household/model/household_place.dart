@@ -75,7 +75,8 @@ enum HouseholdPlace {
       HouseholdPlace.photoFrames =>
         permissions.isFamily && flags.isOn(FeatureFlag.photoFrames),
       HouseholdPlace.perch =>
-        permissions.isFamily && flags.isOn(FeatureFlag.perch),
+        permissions.isFamily &&
+            flags.isOnFor(FeatureFlag.perch, view.household.id),
       HouseholdPlace.referrals =>
         permissions.isFamily && flags.isOn(FeatureFlag.referralRewards),
       HouseholdPlace.assistants =>

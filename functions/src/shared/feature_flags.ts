@@ -78,21 +78,45 @@ export const FEATURE_FLAGS = [
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 
-/** Whether [flag] is on, given the stored document (or none) and where this runs. */
+/**
+ * Lists, per flag, the households a flag left unset is on for anyway: a demo or a
+ * tester ahead of everyone (kid-devices ADR-0003). An explicit `false` still wins.
+ */
+export const ON_FOR_HOUSEHOLDS = 'onForHouseholds';
+
+/** Whether [flag] is on, given the stored document (or none), where this runs and for which household. */
 export function flagIsOn(
   stored: Readonly<Record<string, unknown>> | undefined,
   flag: FeatureFlag,
   isEmulator: boolean,
+  householdId?: string,
 ): boolean {
   const value = stored?.[flag];
-  return typeof value === 'boolean' ? value : isEmulator;
+  if (typeof value === 'boolean') return value;
+  if (householdId !== undefined && isListedFor(stored, flag, householdId)) return true;
+  return isEmulator;
+}
+
+function isListedFor(
+  stored: Readonly<Record<string, unknown>> | undefined,
+  flag: FeatureFlag,
+  householdId: string,
+): boolean {
+  const lists = stored?.[ON_FOR_HOUSEHOLDS];
+  if (typeof lists !== 'object' || lists === null) return false;
+  const listed: unknown = (lists as Record<string, unknown>)[flag];
+  return Array.isArray(listed) && listed.includes(householdId);
 }
 
 export function runsInEmulator(): boolean {
   return process.env['FUNCTIONS_EMULATOR'] === 'true';
 }
 
-export async function readFlag(store: Firestore, flag: FeatureFlag): Promise<boolean> {
+export async function readFlag(
+  store: Firestore,
+  flag: FeatureFlag,
+  householdId?: string,
+): Promise<boolean> {
   const snapshot = await store.collection(APP_CONFIG).doc(FLAGS_DOCUMENT).get();
-  return flagIsOn(snapshot.data(), flag, runsInEmulator());
+  return flagIsOn(snapshot.data(), flag, runsInEmulator(), householdId);
 }

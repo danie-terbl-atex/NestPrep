@@ -33,7 +33,7 @@ export const claimPerchPairing = onCall(async (request) => {
   if (!(await consumeRateLimit(store, PERCH_CLAIM_PER_UID, uid))) {
     throw refusePerch('tooManyAttempts');
   }
-  if (!(await readFlag(store, 'perch'))) throw refusePerch('perchOff');
+  if (!(await readFlag(store, 'perch', input.householdId))) throw refusePerch('perchOff');
   if (!isReadableCode(input.code, PERCH_CODE_LENGTH)) throw refusePerch('perchCodeNotFound');
 
   const perchId = perchesOf(store, input.householdId).doc().id;
