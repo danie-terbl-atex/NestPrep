@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { wallClockOf, knownZoneOr } from '../../../calendar_sync/zoned_time';
 import { FAMILY_PROFILES } from '../../../family_profiles/member_details';
 import { HOUSEHOLDS, MEMBERS } from '../../../household/documents';
-import { ASSISTANT_SCOPES } from '../../assistant_scopes';
+import { V1_SCOPES } from '../../assistant_scopes';
 import { requireAccess } from '../../assistant_access';
 import { ASSISTANT_VIAS } from '../../principal';
 import type { AssistantTool } from '../tool';
@@ -31,7 +31,7 @@ const output = z.object({
   ),
   connection: z.object({
     assistant: z.enum(ASSISTANT_VIAS),
-    may: z.array(z.enum(ASSISTANT_SCOPES)),
+    may: z.array(z.enum(V1_SCOPES)),
   }),
 });
 
@@ -50,7 +50,7 @@ export const getHousehold: AssistantTool<typeof input, typeof output> = {
   name: 'get_household',
   title: 'Get the household',
   description:
-    'Call this first. Returns the NestPrep household this connection belongs to: its name, its time zone, today\'s date and weekday there, who you are acting as, and every member\'s id and first name, marked adult or child. Use the member ids when an event is for someone ("for Emma"), and work out dates like "Saturday" or "tomorrow" from `today` in the household\'s time zone — never from your own clock. Also lists what this connection may do.',
+    'Call this first. Returns the NestPrep household this connection belongs to: its name, its time zone, today\'s date and weekday there, who you are acting as, and every member\'s id and first name, marked adult or child. Use the member ids when an event is for someone ("for Emma"), and work out dates like "Saturday" or "tomorrow" from `today` in the household\'s time zone — never from your own clock. Also lists which of the household, calendar and grocery list permissions this connection has; any other area it was given appears as that area\'s own tools.',
   scope: 'household:read',
   annotations: {
     readOnlyHint: true,
@@ -95,7 +95,10 @@ export const getHousehold: AssistantTool<typeof input, typeof output> = {
         first_name: listed.find((member) => member.id === access.memberId)?.first_name ?? '',
       },
       members: listed,
-      connection: { assistant: principal.via, may: [...principal.scopes] },
+      connection: {
+        assistant: principal.via,
+        may: V1_SCOPES.filter((scope) => principal.scopes.includes(scope)),
+      },
     };
   },
 };

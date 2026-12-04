@@ -1,7 +1,7 @@
 import { Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
+import { V1_SCOPES } from '../../src/assistants/assistant_scopes';
 
 import { ASSISTANT_WRITES } from '../../src/assistants/mcp/activity_log';
 import { EVENT_KEYS, EXCEPTION_KEYS } from '../../src/assistants/mcp/event_documents';
@@ -97,7 +97,7 @@ describe('get_household', () => {
       ],
       connection: {
         assistant: 'claude',
-        may: [...ASSISTANT_SCOPES],
+        may: [...V1_SCOPES],
       },
     });
   });

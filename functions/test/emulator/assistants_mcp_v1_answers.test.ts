@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import type { AssistantScope } from '../../src/assistants/assistant_scopes';
+import { ASSISTANT_SCOPES, type AssistantScope } from '../../src/assistants/assistant_scopes';
 import { toolNamed } from '../../src/assistants/mcp/tools';
 import { HOUSEHOLD, NOW, SAM, givenTheOakStreetNest, principalFor } from './assistants_mcp_fixture';
 import { adminDb, clearFirestore } from './emulator_harness';
@@ -12,8 +12,9 @@ import { adminDb, clearFirestore } from './emulator_harness';
 /**
  * What a connection made before v2 gets back (assistants ADR-0007): each v1
  * tool, called with v1 input by a v1 grant, answers inside the output schema
- * frozen from master, with no property that schema did not have, so a host
- * that cached it and validates against it keeps working.
+ * frozen from master, with no property and no enum value that schema did not
+ * have, so a host that cached it and validates against it keeps working — and
+ * so does a connection granted every later area, on the same cached schema.
  */
 
 const V1_SCOPES: AssistantScope[] = [
@@ -24,12 +25,18 @@ const V1_SCOPES: AssistantScope[] = [
   'lists:write',
 ];
 
+const GRANTS: [string, AssistantScope[]][] = [
+  ['a v1 connection', V1_SCOPES],
+  ['a connection granted every area', [...ASSISTANT_SCOPES]],
+];
+
 const jsonSchema: z.ZodType<JsonSchema> = z.lazy(() =>
   z.looseObject({
     properties: z.record(z.string(), jsonSchema).optional(),
     additionalProperties: z.union([z.boolean(), jsonSchema]).optional(),
     items: jsonSchema.optional(),
     anyOf: z.array(jsonSchema).optional(),
+    enum: z.array(z.unknown()).optional(),
   }),
 );
 interface JsonSchema {
@@ -37,6 +44,7 @@ interface JsonSchema {
   additionalProperties?: boolean | JsonSchema | undefined;
   items?: JsonSchema | undefined;
   anyOf?: JsonSchema[] | undefined;
+  enum?: unknown[] | undefined;
 }
 
 let frozen: Record<string, JsonSchema>;
@@ -52,8 +60,9 @@ beforeAll(() => {
   frozen = Object.fromEntries(Object.entries(fixture).map(([name, { output }]) => [name, output]));
 });
 
-/** Every path in [value] that [schema] does not name where it forbids anything else. */
+/** Every path in [value] that [schema] does not name where it forbids anything else, or holds a value outside its enum. */
 function strayPaths(value: unknown, schema: JsonSchema, path: string): string[] {
+  if (schema.enum !== undefined && !schema.enum.includes(value)) return [path];
   if (schema.anyOf !== undefined) {
     const each = schema.anyOf.map((branch) => strayPaths(value, branch, path));
     return each.find((strays) => strays.length === 0) ?? each[0] ?? [];
@@ -73,10 +82,12 @@ function strayPaths(value: unknown, schema: JsonSchema, path: string): string[] 
   });
 }
 
+let scopes: AssistantScope[] = V1_SCOPES;
+
 async function answerOf(name: string, args: unknown): Promise<unknown> {
   const tool = toolNamed(name);
   if (tool === undefined) throw new Error(`no tool ${name}`);
-  const answer = await tool.call(adminDb(), principalFor(SAM, V1_SCOPES), args, NOW);
+  const answer = await tool.call(adminDb(), principalFor(SAM, scopes), args, NOW);
   const schema = frozen[name];
   if (schema === undefined) throw new Error(`${name} is not a v1 tool`);
   expect(strayPaths(answer, schema, name), name).toEqual([]);
@@ -91,8 +102,9 @@ beforeEach(async () => {
   await givenTheOakStreetNest();
 });
 
-describe('a v1 connection calling the v1 tools', () => {
+describe.each(GRANTS)('%s calling the v1 tools', (_grant, granted) => {
   it('gets answers inside the schemas frozen from master, nothing added', async () => {
+    scopes = granted;
     expect(Object.keys(frozen)).toHaveLength(10);
     await answerOf('get_household', {});
 
@@ -134,8 +146,11 @@ describe('a v1 connection calling the v1 tools', () => {
     await answerOf('remove_grocery_items', { item_ids: [milk, soap] });
     await answerOf('delete_event', { event_id: event, scope: 'series' });
   });
+});
 
+describe('a v1 connection asking where a grocery item came from', () => {
   it('is told where a planned item came from only when it asks, and never of home care stock', async () => {
+    scopes = V1_SCOPES;
     const added = z
       .object({ added: z.array(z.object({ id: z.string() })) })
       .parse(await answerOf('add_grocery_items', { items: [{ name: 'Soap' }] }));

@@ -81,20 +81,7 @@
                   "calendar:read",
                   "calendar:write",
                   "lists:read",
-                  "lists:write",
-                  "people:read",
-                  "people:write",
-                  "allergies:read",
-                  "todos:read",
-                  "todos:write",
-                  "meals:read",
-                  "meals:write",
-                  "lunch:read",
-                  "lunch:write",
-                  "homecare:read",
-                  "homecare:write",
-                  "nanny:read",
-                  "nanny:write"
+                  "lists:write"
                 ]
               }
             }

@@ -18,7 +18,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { ASSISTANT_SCOPES } from '../../src/assistants/assistant_scopes';
+import { ASSISTANT_SCOPES, V1_SCOPES } from '../../src/assistants/assistant_scopes';
 import { EVENT_KEYS } from '../../src/assistants/mcp/event_documents';
 import { toolsListedFor } from '../../src/assistants/mcp/tools';
 import { GROCERY_ITEM_KEYS } from '../../src/assistants/mcp/grocery_documents';
@@ -330,7 +330,7 @@ describe('a parent connects Claude, and Claude does what the parent asked', () =
 
     const home = householdAnswer.parse(await structured(assistant, 'get_household'));
     expect(home.you.member_id).toBe(patMemberId);
-    expect(home.connection).toEqual({ assistant: 'claude', may: scope.split(' ') });
+    expect(home.connection).toEqual({ assistant: 'claude', may: [...V1_SCOPES] });
     const emma = home.members.find((member) => member.first_name === 'Emma');
     expect(emma).toEqual({ id: emmaMemberId, first_name: 'Emma', kind: 'child' });
 

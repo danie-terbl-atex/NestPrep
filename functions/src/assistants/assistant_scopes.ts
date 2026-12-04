@@ -30,6 +30,19 @@ export const ASSISTANT_SCOPES = [
 ] as const;
 export type AssistantScope = (typeof ASSISTANT_SCOPES)[number];
 
+/**
+ * The scopes of the first release, the only values `get_household` may name:
+ * a host keeps the output schema it was first given, and refuses an answer
+ * carrying a value that schema never listed.
+ */
+export const V1_SCOPES = [
+  'household:read',
+  'calendar:read',
+  'calendar:write',
+  'lists:read',
+  'lists:write',
+] as const satisfies readonly AssistantScope[];
+
 export interface ScopeNeed {
   readonly area: Area | null;
   readonly level: 'view' | 'edit';

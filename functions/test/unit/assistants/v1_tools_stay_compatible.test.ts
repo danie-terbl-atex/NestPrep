@@ -9,8 +9,10 @@ import { ASSISTANT_TOOLS } from '../../../src/assistants/mcp/tools';
  * C-0025 is additive only: members' saved prompts and habits name the v1 tools
  * and their fields, and a host adapts silently to a change instead of failing.
  * The schemas the first release published are frozen in the fixture; a later
- * release may add optional inputs, output fields and output enum values, and
- * may reword descriptions, but never drop, rename, retype or tighten anything.
+ * release may add optional inputs and reword descriptions, but never drop,
+ * rename, retype or tighten anything, and never add an output enum value: a
+ * host validates an answer against the output schema it cached, and refuses
+ * a value that schema never listed.
  */
 
 type Schema = Record<string, unknown>;
@@ -50,9 +52,13 @@ function outputBreaks(then: Schema, now: Schema, path: string): string[] {
     }
   }
   if (Array.isArray(then['enum'])) {
+    const before = new Set(then['enum'] as unknown[]);
     const values = new Set((now['enum'] ?? []) as unknown[]);
-    for (const value of then['enum']) {
+    for (const value of before) {
       if (!values.has(value)) breaks.push(`${path}: enum lost ${JSON.stringify(value)}`);
+    }
+    for (const value of values) {
+      if (!before.has(value)) breaks.push(`${path}: enum gained ${JSON.stringify(value)}`);
     }
   }
   for (const key of requiredOf(then)) {
