@@ -147,20 +147,25 @@ enum FeatureFlag {
   kidRoutines('kidRoutines'),
 
   /// A new household starts with a few examples (household ADR-0010).
-  starterContent('starterContent');
+  starterContent('starterContent'),
+
+  /// Perch, a child's own bedside tablet (NestPrep-Perch ADR-0003).
+  perch('perch');
 
   const FeatureFlag(this.field);
 
   /// Whether this switch stays off until the document turns it on (shops
   /// ADR-0002). Every other switch is on until the document says `false`; a
-  /// shop waiting to go live, or referral codes held back from a store
-  /// review, must not show for the moment before the document has loaded, or
+  /// shop waiting to go live, referral codes held back from a store review,
+  /// or Perch before its tablet ships (the server reads it off until set),
+  /// must not show for the moment before the document has loaded, or
   /// for as long as it cannot be read.
   bool get waitsToGoLive =>
       this == checkersShop ||
       this == pnpShop ||
       this == woolworthsShop ||
-      this == referralRewards;
+      this == referralRewards ||
+      this == perch;
 
   /// The boolean field in `appConfig/flags` that switches it.
   final String field;

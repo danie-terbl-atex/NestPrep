@@ -60,6 +60,7 @@ Future<void> pumpScreen(
         'plan',
         'frames',
         'frames/photos',
+        'perches',
       ])
         GoRoute(
           path: '/households/:householdId/$place',

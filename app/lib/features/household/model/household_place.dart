@@ -43,6 +43,9 @@ enum HouseholdPlace {
   /// The family's day on a wall photo frame (photo-frames ADR-0001).
   photoFrames,
 
+  /// A child's own bedside tablet (NestPrep-Perch ADR-0003).
+  perch,
+
   /// Plan and billing — family buy it (subscriptions ADR-0001).
   plan,
 
@@ -71,6 +74,8 @@ enum HouseholdPlace {
       HouseholdPlace.documents => permissions.canUse(HouseholdArea.documents),
       HouseholdPlace.photoFrames =>
         permissions.isFamily && flags.isOn(FeatureFlag.photoFrames),
+      HouseholdPlace.perch =>
+        permissions.isFamily && flags.isOn(FeatureFlag.perch),
       HouseholdPlace.referrals =>
         permissions.isFamily && flags.isOn(FeatureFlag.referralRewards),
       HouseholdPlace.assistants =>
@@ -91,6 +96,7 @@ enum HouseholdPlace {
     HouseholdPlace.sharedWeek ||
     HouseholdPlace.familyProfiles ||
     HouseholdPlace.photoFrames ||
+    HouseholdPlace.perch ||
     HouseholdPlace.plan ||
     HouseholdPlace.referrals => null,
   };

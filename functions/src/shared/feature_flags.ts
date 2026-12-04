@@ -73,6 +73,8 @@ export const FEATURE_FLAGS = [
   'kidRoutines',
   // ---- a new household starts with a few examples (household ADR-0010) ----
   'starterContent',
+  // ---- Perch: a child's own bedside tablet (NestPrep-Perch ADR-0003) ----
+  'perch',
 ] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 

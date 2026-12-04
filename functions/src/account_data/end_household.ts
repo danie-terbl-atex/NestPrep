@@ -6,6 +6,7 @@ import { KID_PAIRINGS } from '../accounts/kid_documents';
 import { FEED_TOKENS } from '../calendar_sync/sync_documents';
 import { endHouseholdLinks } from '../coparent/end_household_links';
 import { FRAME_CREDENTIALS, FRAME_PAIRINGS } from '../frames/frame_documents';
+import { PERCH_CREDENTIALS } from '../perch/perch_documents';
 import { pushAccountClaims } from '../household/access_claim';
 import { type HouseholdDocument, INVITES, householdRef, userRef } from '../household/documents';
 import { STORE_PURCHASES } from '../subscriptions/subscription_documents';
@@ -57,6 +58,7 @@ export async function endHousehold(
   await deleteWhereHousehold(store, FEED_TOKENS, householdId);
   await deleteWhereHousehold(store, FRAME_CREDENTIALS, householdId);
   await deleteWhereHousehold(store, FRAME_PAIRINGS, householdId);
+  await deleteWhereHousehold(store, PERCH_CREDENTIALS, householdId);
   await deleteHouseholdCredentials(store, householdId);
   await unlinkPurchases(store, householdId);
   // The other home of a child in two homes is told, and keeps what it saw.

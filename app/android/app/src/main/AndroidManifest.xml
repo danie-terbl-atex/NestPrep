@@ -62,7 +62,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Invite and frame links (household ADR-0005, ADR-0012): app_links
+            <!-- Invite, frame and Perch links (household ADR-0005, ADR-0012): app_links
                  hands them to the app, so Flutter's own deep linking stays off. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <intent-filter android:autoVerify="true">
@@ -83,6 +83,7 @@
                 <data android:scheme="nestprep"/>
                 <data android:host="invite"/>
                 <data android:host="frame"/>
+                <data android:host="perch"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

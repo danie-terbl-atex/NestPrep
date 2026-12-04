@@ -67,6 +67,7 @@ abstract final class FailureCopy {
     WoolworthsFailure(:final problem) => WoolworthsCopy.problem(problem),
     PhotoFrameFailure(:final problem) => PhotoFrameCopy.problem(problem),
     FramePhotoFailure(:final problem) => PhotoFrameCopy.photoProblem(problem),
+    PerchFailure(:final problem) => PerchCopy.problem(problem),
     AvatarFailure(:final problem) => AvatarCopy.problem(problem),
     UnknownFailure() => 'Something went wrong. Please try again.',
   };

@@ -11,6 +11,7 @@ import '../features/household/model/household_permissions.dart';
 import '../features/household/model/household_view.dart';
 import '../features/household/state/household_controller.dart';
 import '../features/household/ui/household_size_lock.dart';
+import '../features/kid_devices/ui/perch_link_host.dart';
 import '../features/live_location/ui/always_sharing_guard.dart';
 import '../features/nanny_hub/ui/carer_scope.dart';
 import '../features/notifications/state/turn_on_notifications.dart';
@@ -165,20 +166,22 @@ class _HouseholdShellState extends State<HouseholdShell> {
                         child: CarerScope(
                           child: ShareToFrameHost(
                             child: FrameLinkHost(
-                              child: PremiumVoucherHost(
-                                child: DigestPromptHost(
-                                  householdId: view.household.id,
-                                  memberId: view.viewerMember?.id ?? '',
-                                  location: widget.location,
-                                  child: FirstOpenPushPrompt(
-                                    owner: NotificationsOwner(
-                                      householdId: view.household.id,
-                                      memberId: view.viewerMember?.id ?? '',
-                                      isFamily: view.permissions.isFamily,
+                              child: PerchLinkHost(
+                                child: PremiumVoucherHost(
+                                  child: DigestPromptHost(
+                                    householdId: view.household.id,
+                                    memberId: view.viewerMember?.id ?? '',
+                                    location: widget.location,
+                                    child: FirstOpenPushPrompt(
+                                      owner: NotificationsOwner(
+                                        householdId: view.household.id,
+                                        memberId: view.viewerMember?.id ?? '',
+                                        isFamily: view.permissions.isFamily,
+                                      ),
+                                      isHeld:
+                                          view.household.isWaitingOnInviteStep,
+                                      child: widget.child,
                                     ),
-                                    isHeld:
-                                        view.household.isWaitingOnInviteStep,
-                                    child: widget.child,
                                   ),
                                 ),
                               ),

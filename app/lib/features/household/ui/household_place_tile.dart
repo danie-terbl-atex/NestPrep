@@ -8,6 +8,7 @@ import '../../../app/family_route.dart';
 import '../../../app/home_care_route.dart';
 import '../../../app/household_route.dart';
 import '../../../app/nanny_hub_route.dart';
+import '../../../app/perch_route.dart';
 import '../../../app/photo_frame_route.dart';
 import '../../../app/two_homes_route.dart';
 import '../../../design/nest_kit.dart';
@@ -99,6 +100,13 @@ class HouseholdPlaceTile extends StatelessWidget {
         PhotoFrameCopy.title,
         PhotoFrameCopy.openFromHouseholdBody,
         PhotoFrameRoute.pathFor(id),
+      ),
+      HouseholdPlace.perch => (
+        LucideIcons.bird,
+        NestTileTint.lilac,
+        PerchCopy.title,
+        PerchCopy.openFromHouseholdBody,
+        PerchRoute.pathFor(id),
       ),
       HouseholdPlace.plan ||
       HouseholdPlace.referrals ||

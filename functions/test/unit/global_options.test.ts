@@ -167,8 +167,10 @@ describe('every function — callable, trigger or schedule', () => {
     // The frame's week of meals for its Meals overview (NestPrep-Home ADR-0029).
     // The frame's recipes, one scaled to the family, and a recipe planned on a
     // day (photo-frames ADR-0024, ADR-0025).
+    // Perch: start, poll and claim a pairing, the child's day, its unlink, a
+    // tick and a reward asked for (NestPrep-Perch ADR-0003, C-0030).
     // A feature adds its count and its line.
-    expect(endpoints()).toHaveLength(150);
+    expect(endpoints()).toHaveLength(157);
   });
 
   it('runs in the database region, except a schedule and the site’s rewrite targets', () => {

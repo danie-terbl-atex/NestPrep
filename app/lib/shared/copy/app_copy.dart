@@ -63,6 +63,8 @@ export 'nanny_shift_copy.dart';
 export 'offline_copies_copy.dart';
 export 'onboarding_copy.dart';
 export 'own_recipe_copy.dart';
+// Perch, a child's bedside tablet (NestPrep-Perch ADR-0003).
+export 'perch_copy.dart';
 // photo frames on the wall (photo-frames ADR-0001).
 export 'photo_frame_copy.dart';
 // plan my week with AI: its words live in their own file (lunch-box ADR-0011).

@@ -8,6 +8,7 @@ import { forgetAssignee } from '../chore_points/forget_assignee';
 import { avatarObjectPrefix } from '../avatars/avatar_refs';
 import { detachKidDevices, readKidDeviceUids } from '../accounts/kid_devices';
 import { memberDetailRefs } from '../family_profiles/member_details';
+import { readChildPerches } from '../perch/perch_documents';
 import { forgetWhereTheyWere } from '../live_location/forget_location';
 import { db } from '../shared/firestore';
 import { objectStore } from '../shared/storage';
@@ -25,7 +26,8 @@ import { removeMemberInput } from './schemas';
  *
  * Every kid device signed in as the profile goes with it, in the same
  * transaction, so no tablet is left acting as somebody who is not there
- * (accounts ADR-0003).
+ * (accounts ADR-0003). So does a Perch linked to them, with its credential
+ * (kid-devices ADR-0001).
  *
  * What the household knew about the person — their family profile and their
  * medication — is deleted with them (family-profiles ADR-0001), and so are
@@ -52,6 +54,7 @@ export const removeMember = onCall(async (request) => {
     if (member === undefined) throw refuse('memberNotFound');
     if (member.claimedBy === uid) throw refuse('cannotRemoveSelf');
     const devices = await readKidDeviceUids(transaction, store, input.householdId, input.memberId);
+    const perches = await readChildPerches(transaction, store, input.householdId, input.memberId);
     const openInvites = await readOpenInvites(
       transaction,
       store,
@@ -75,6 +78,7 @@ export const removeMember = onCall(async (request) => {
       transaction.delete(detail);
     }
     detachKidDevices(transaction, store, input.householdId, devices);
+    for (const perch of perches) transaction.delete(perch);
     for (const invite of openInvites) transaction.delete(invite);
     return devices;
   });

@@ -62,6 +62,7 @@ import 'lunch_routes.dart';
 import 'meals_routes.dart';
 import 'nanny_hub_routes.dart';
 import 'notifications_routes.dart';
+import 'perch_routes.dart';
 import 'photo_frame_routes.dart';
 import 'platform_pages.dart';
 import 'pnp_link_routes.dart';
@@ -220,6 +221,8 @@ GoRouter createAppRouter(
           referralRoute(),
           // photo frames on the wall (photo-frames ADR-0001).
           photoFrameRoute(),
+          // Perch, a child's bedside tablet (NestPrep-Perch ADR-0003).
+          perchRoute(),
           // assistants: nestprep in Claude and ChatGPT (assistants ADR-0001).
           assistantsRoute(session),
           // Linking a Checkers account, for Add to Checkers (the Checkers build

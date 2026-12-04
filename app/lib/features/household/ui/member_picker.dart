@@ -104,12 +104,16 @@ class _MemberChip extends StatelessWidget {
               children: [
                 MemberAvatar(member: member, size: NestSize.iconMedium),
                 const SizedBox(width: NestSpace.sm),
-                Text(
-                  member.displayName,
-                  style: nest.text.label.copyWith(
-                    color: isSelected
-                        ? swatch.onFill
-                        : nest.colors.inkSecondary,
+                Flexible(
+                  child: Text(
+                    member.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: nest.text.label.copyWith(
+                      color: isSelected
+                          ? swatch.onFill
+                          : nest.colors.inkSecondary,
+                    ),
                   ),
                 ),
               ],

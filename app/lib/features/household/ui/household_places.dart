@@ -70,6 +70,8 @@ class HouseholdPlaces extends StatelessWidget {
         HouseholdPlaceTile(place: HouseholdPlace.documents, view: view),
       if (open.contains(HouseholdPlace.photoFrames))
         HouseholdPlaceTile(place: HouseholdPlace.photoFrames, view: view),
+      if (open.contains(HouseholdPlace.perch))
+        HouseholdPlaceTile(place: HouseholdPlace.perch, view: view),
     ];
 
     // subscriptions and referrals (subscriptions ADR-0001, ADR-0002): for

@@ -13,6 +13,7 @@ part 'document_failure.dart';
 part 'pnp_failure.dart';
 part 'woolworths_failure.dart';
 part 'photo_frame_failure.dart';
+part 'perch_failure.dart';
 part 'premium_voucher_failure.dart';
 part 'list_scan_failure.dart';
 part 'own_recipe_failure.dart';

@@ -84,6 +84,7 @@ void main() {
       HomeCareCopy.openFromHousehold,
       AppCopy.documentsOpenLibrary,
       PhotoFrameCopy.title,
+      PerchCopy.title,
       MoreCopy.sectionPlan,
       SubscriptionCopy.openFromHousehold,
     ]) {
@@ -196,6 +197,34 @@ void main() {
     });
   });
 
+  group('the way to Perch', () {
+    testWidgets('sits beside Nest Frames, and pushes so that back comes '
+        'back here', (tester) async {
+      tallPhone(tester);
+      await pump(tester);
+      await scrollTo(tester, PerchCopy.openFromHouseholdBody);
+      await tester.tap(find.text(PerchCopy.title));
+      await tester.pumpAndSettle();
+      expect(find.byType(Placeholder), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(MoreCopy.subtitle), findsOneWidget);
+    });
+
+    testWidgets('is not offered while its switch is off', (tester) async {
+      final flags = FakeFeatureFlagSource();
+      addTearDown(flags.close);
+      await pump(tester, flags: flags);
+      flags.emit({'perch': false});
+      await tester.pumpAndSettle();
+
+      await scrollTo(tester, SubscriptionCopy.openFromHousehold);
+      expect(find.text(PerchCopy.title), findsNothing);
+      expect(find.text(PhotoFrameCopy.title), findsOneWidget);
+    });
+  });
+
   testWidgets('a helper who may only clean sees their jobs, and nothing '
       'their grant does not open', (tester) async {
     await pump(tester, view: cleaningOnly);
@@ -213,6 +242,7 @@ void main() {
       FamilyCopy.openFromHousehold,
       AppCopy.documentsOpenLibrary,
       PhotoFrameCopy.title,
+      PerchCopy.title,
       MoreCopy.sectionWeek,
       MoreCopy.sectionPlan,
       SubscriptionCopy.openFromHousehold,

@@ -85,6 +85,7 @@ import 'live_location_providers.dart';
 import 'lunch_planning_providers.dart';
 import 'nanny_hub_providers.dart';
 import 'notifications_providers.dart';
+import 'perch_providers.dart';
 import 'photo_frame_providers.dart';
 import 'plan_week_providers.dart';
 import 'premium_voucher_providers.dart';
@@ -278,6 +279,8 @@ List<SingleChildWidget> appProviders(FirebaseServices services) => [
   ...recipeProviders(),
   // photo frames on the wall (photo-frames ADR-0001).
   ...photoFrameProviders(),
+  // Perch, a child's bedside tablet (NestPrep-Perch ADR-0003).
+  ...perchProviders(),
   ...avatarProviders(),
   ChangeNotifierProvider<SessionController>(
     create: (context) => SessionController(

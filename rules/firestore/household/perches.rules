@@ -1,0 +1,30 @@
+// ---- Perch, a child's bedside tablet (NestPrep-Perch ADR-0003) ----
+// Only `claimPerchPairing` creates one. Family renames it, sets the child's
+// sleep schedule and deletes it, which is the unlink.
+match /perches/{perchId} {
+  allow read: if isFamily(householdId);
+
+  allow create: if false;
+
+  allow update: if isFamily(householdId)
+    && onlyChanged(['name', 'sleep'])
+    && request.resource.data.name is string
+    && request.resource.data.name.size() > 0
+    && request.resource.data.name.size() <= 40
+    && perchIsSleep(request.resource.data.sleep);
+
+  allow delete: if isFamily(householdId);
+}
+
+function perchIsSleep(sleep) {
+  return sleep is map
+    && sleep.keys().hasOnly(['windDown', 'lightsOut', 'wake'])
+    && sleep.keys().hasAll(['windDown', 'lightsOut', 'wake'])
+    && perchIsMinute(sleep.windDown)
+    && perchIsMinute(sleep.lightsOut)
+    && perchIsMinute(sleep.wake);
+}
+
+function perchIsMinute(minute) {
+  return minute is int && minute >= 0 && minute <= 1439;
+}

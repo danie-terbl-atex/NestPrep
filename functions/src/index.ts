@@ -187,6 +187,15 @@ export { addFrameGroceryItem } from './frames/add_frame_grocery_item';
 export { checkFrameUpdate } from './frames/check_frame_update';
 export { getFrameUpdateApk } from './frames/get_frame_update_apk';
 export { reportFrameUpdate } from './frames/report_frame_update';
+
+// ---- Perch: a child's bedside tablet pairs by code and reads one child's day (C-0030) ----
+export { startPerchPairing } from './perch/start_perch_pairing';
+export { pollPerchPairing } from './perch/poll_perch_pairing';
+export { claimPerchPairing } from './perch/claim_perch_pairing';
+export { unlinkPerch } from './perch/unlink_perch';
+export { getKidDay } from './perch/get_kid_day';
+export { tickKidItem } from './perch/tick_kid_item';
+export { askKidReward } from './perch/ask_kid_reward';
 // ---- assistants: NestPrep in Claude and ChatGPT — the authorization server, the MCP endpoint and connections (assistants ADR-0001 to ADR-0003) ----
 export { assistantAuth } from './assistants/auth/assistant_auth';
 export { assistantMcp } from './assistants/mcp/assistant_mcp';

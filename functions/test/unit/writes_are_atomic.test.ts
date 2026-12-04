@@ -396,6 +396,17 @@ describe('every callable declares what it may cost', () => {
         'sendVoucherEmailCode',
         'verifyVoucherEmailCode',
         'voidFrameVoucher',
+        // Perch: a child's tablet with no Auth user pairs by a code a parent
+        // claims for one child, reads that child's day assembled across areas
+        // no grant opens to it, ticks and asks for a reward as that child, and
+        // unlinks itself (NestPrep-Perch ADR-0003, C-0030).
+        'askKidReward',
+        'claimPerchPairing',
+        'getKidDay',
+        'pollPerchPairing',
+        'startPerchPairing',
+        'tickKidItem',
+        'unlinkPerch',
       ].sort(),
     );
   });

@@ -1,0 +1,6 @@
+// ---- Perch pairing codes (NestPrep-Perch ADR-0003) ----
+// Closed like frame and kid pairings: `startPerchPairing`, `pollPerchPairing`
+// and `claimPerchPairing` are the only way in.
+match /perchPairings/{code} {
+  allow read, write: if false;
+}
